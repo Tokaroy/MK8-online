@@ -439,6 +439,8 @@ O launcher adapta os diagramas de controle, o controle único de volume e a pré
 
 As configurações do jogo têm descrições curtas e cada grupo de mapeamento explica como capturar o comando. Jogar usa o mesmo estilo de título para os três interruptores de conteúdo adicional. O seletor de Miis pede confirmação pelo nome. Ao excluir o Mii ativo, o launcher seleciona o primeiro perfil restante ou abre a criação se a biblioteca estiver vazia. A operação verifica a pasta do perfil e preserva os saves e os recursos compartilhados de Mii.
 
+Os créditos do projeto passaram de Jogar para o fim da página Suporte. Os links dos contribuidores usam o mesmo mecanismo de links da comunidade.
+
 ## Python 3.12 no Linux com uv
 
 O launcher procura um Python 3.12 de 64 bits no diretório gerenciado do uv, incluindo `UV_PYTHON_INSTALL_DIR` e um `XDG_DATA_HOME` absoluto. Quando não encontra um interpretador adequado, a preparação baixa ou reaproveita o Python independente verificado de fix-chore.
