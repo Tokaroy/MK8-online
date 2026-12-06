@@ -2,6 +2,10 @@
 
 [Índice](README.md) · [English](../../en/log/launcher-install.md)
 
+## Sair no menu principal do F1 (#313) — 06/12/2026
+
+Sair fica abaixo de Ajustes no menu nativo do F1 e na barra lateral do menu alternativo. As três ações ainda pedem confirmação e salvam os ajustes antes de sair. No runtime 4.0.1 para Windows, entradas automatizadas abriram a nova opção, cancelaram a confirmação de saída e voltaram com o foco em Sair. Sem o layout privado numa cópia isolada, o menu alternativo também mostrou as três ações. Passaram dez regressões compiladas, incluindo confirmação, falha ao salvar e navegação por teclado, controle e ponteiro.
+
 ## Linux em ARM64 (#309) — 06/12/2026
 
 **Etapa 1: a toolchain.** No Linux, o código do jogo é compilado na própria máquina pelo clang do sistema, e o alvo era fixo em x86-64. O `toolchain/native.py` agora escolhe o alvo pela arquitetura (`build_target`): em AArch64 usa `--target=aarch64-linux-gnu -march=armv8-a` e o identificador de ABI `mk8-linux-aarch64-v1`, para que uma biblioteca x86-64 nunca seja carregada no ARM e vice-versa. Usa também o modelo de código padrão, porque o clang recusa `-mcmodel=large` com `-fPIC` no AArch64, e o padrão alcança ±4 GB, contra ~120 MB de código do jogo. A sonda do `scripts/setup-linux.py` segue a mesma regra. Windows e Linux x86-64 não mudam: a biblioteca do jogo da bateria foi preservada.
@@ -451,6 +455,8 @@ As prévias de Bloom em 16:9 usam duas capturas em 1280 × 720 de Contra o Reló
 O launcher adapta os diagramas de controle, o controle único de volume e a prévia fixa em janelas largas da [PR #277](https://github.com/Vnnc1/MK8-online/pull/277), de Gohanlevi7. O controle de volume tem passos de 1% e preserva o valor exato ao salvar outra preferência. A barra de salvamento ocupa um espaço abaixo da rolagem. Ao fechar ou reiniciar o jogo, o launcher lê os valores gravados e mantém rascunhos para as opções que o jogo não alterou.
 
 As configurações do jogo têm descrições curtas e cada grupo de mapeamento explica como capturar o comando. Jogar usa o mesmo estilo de título para os três interruptores de conteúdo adicional. O seletor de Miis pede confirmação pelo nome. Ao excluir o Mii ativo, o launcher seleciona o primeiro perfil restante ou abre a criação se a biblioteca estiver vazia. A operação verifica a pasta do perfil e preserva os saves e os recursos compartilhados de Mii.
+
+Os créditos do projeto passaram de Jogar para o fim da página Suporte. Os links dos contribuidores usam o mesmo mecanismo de links da comunidade.
 
 ## Python 3.12 no Linux com uv
 

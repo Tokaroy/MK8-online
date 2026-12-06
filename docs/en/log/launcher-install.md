@@ -2,6 +2,10 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/launcher-install.md)
 
+## Quit on the main F1 menu (#313) — 2026-12-06
+
+Quit is below Settings in the native F1 menu and in the fallback sidebar. The three actions still require confirmation and save settings before exiting. In the Windows 4.0.1 runtime, scripted input opened the new row, cancelled the desktop confirmation and returned focus to Quit. With the private menu layout omitted from an isolated copy, the fallback also exposed the three actions. Ten compiled regressions passed, including confirmation, failed saves, and keyboard, controller and pointer navigation.
+
 ## Linux on ARM64 (#309) — 2026-12-06
 
 **Step 1: the toolchain.** On Linux the game code is compiled on the player's machine by the system clang, and the target was fixed to x86-64. `toolchain/native.py` now picks the target from the architecture (`build_target`): on AArch64 it uses `--target=aarch64-linux-gnu -march=armv8-a` and the ABI id `mk8-linux-aarch64-v1`, so an x86-64 game library is never loaded on ARM, or the reverse. It also uses the default code model, because clang refuses `-mcmodel=large` with `-fPIC` on AArch64, and the default reaches ±4 GB against ~120 MB of game code. The `scripts/setup-linux.py` probe follows the same rule. Windows and Linux x86-64 are unchanged: the battery's game library was preserved.
@@ -440,6 +444,8 @@ The 16:9 Bloom previews use two 1280 × 720 Time Trial captures supplied by the 
 The launcher adapts Gohanlevi7’s controller diagrams, single volume slider and sticky desktop preview from [PR #277](https://github.com/Vnnc1/MK8-online/pull/277). The volume slider has 1% steps and keeps the exact saved volume when saving an unrelated setting. The save bar occupies its own space below the scrolling settings. On game exit or restart, the launcher reloads the saved values and retains drafts for settings the game did not change.
 
 Game settings have short descriptions and each bindings group explains how to capture input. Play uses the same heading style for the three add-on switches. The Mii selector confirms deletion by name. Deleting the active Mii selects the first remaining saved profile or opens creation when the library is empty. The operation validates the target profile folder and leaves game saves and shared Mii resources in place.
+
+The project credits moved from Play to the bottom of Support. The same contributor links open through the launcher’s community link handler.
 
 ## Linux Python 3.12 with uv
 
