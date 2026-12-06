@@ -2,6 +2,21 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/graphics.md)
 
+## Anisotropic filtering (#311) — 2026-12-06
+
+New Video option in the launcher and the F1 menu: Game default, 2x, 4x, 8x or 16x (`anisotropy` in `mk8d.ini`).
+
+Measured on an RX 580, in Time Trial at 16x: the game asks for no anisotropy on any sampler (256 of 256 ask for 0 or 1). That is why the road blurs in the distance.
+
+How it works (`toolchain/anisotropy.py`):
+- **Session level:** fixed when the Vulkan device is created, from the option, the GPU's `samplerAnisotropy` feature and its `maxSamplerAnisotropy` limit. `game.log` records `[mk8] anisotropic filtering 16x (asked 16x, GPU limit 16x)`.
+- **What is raised:** mipmapped samplers with linear minification. In the measurement that was 250 of 256.
+- **What keeps the game's settings:** samplers without mipmaps (UI, post-processing), with nearest filtering, for shadows (with comparison), and those that already ask for more.
+
+Because samplers are cached, the option applies the next time the game starts. In F1 it can only be changed outside races, with the same restart notice as the other options of that kind.
+
+The in-game test ran at 60 FPS with a correct image. On the start straight, which has little distant road, edge detail rose 2.3% against Game default.
+
 ## Linux FSR looked unavailable with frame generation on (#273)
 
 On Bazzite with 0.6.5 and a Radeon 8060S, the reporter built the FSR providers and saw only Bilinear and FSR 1 in Settings. On Linux that list always hides FSR 3, FSR 4 and DLSS, and the button next to it opens the FSR page, where the choice is made. `game.log` showed FSR 3 frame generation active and `MK8_FSR_FG is set: the FSR upscaler stays off`. With frame generation on, the runtime uses the native image and turns upscaling off. The 8060S is RDNA 3.5, so FSR 4 would not be available in any case.

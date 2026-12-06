@@ -2,6 +2,21 @@
 
 [Índice](README.md) · [English](../../en/log/graphics.md)
 
+## Filtragem anisotrópica (#311) — 06/12/2026
+
+Nova opção em Vídeo, no launcher e no menu F1: Padrão do jogo, 2x, 4x, 8x ou 16x (`anisotropy` no `mk8d.ini`).
+
+Medição numa RX 580, no Contra o Relógio em 16x: o jogo não pede anisotropia em nenhum sampler (256 de 256 pedem 0 ou 1). Por isso a pista vista de longe borra.
+
+Como funciona (`toolchain/anisotropy.py`):
+- **Nível da sessão:** é fixado quando o dispositivo Vulkan é criado, a partir da opção, do recurso `samplerAnisotropy` e do limite `maxSamplerAnisotropy` da GPU. O `game.log` registra `[mk8] anisotropic filtering 16x (asked 16x, GPU limit 16x)`.
+- **O que é elevado:** samplers com mipmap e minificação linear. Na medição foram 250 de 256.
+- **O que fica como o jogo define:** samplers sem mipmap (interface, pós-processamento), com filtro mais próximo, de sombra (com comparação), e os que já pedem mais.
+
+Como os samplers ficam em cache, a opção vale na próxima abertura do jogo. No F1 ela só pode ser alterada fora das corridas, com o mesmo aviso de reinício das outras opções desse tipo.
+
+O teste em jogo rodou a 60 FPS, com imagem correta. Na reta de largada, que tem pouca pista distante, o detalhe de bordas subiu 2,3% contra o Padrão do jogo.
+
 ## FSR no Linux parecia indisponível com geração de quadros ligada (#273)
 
 No Bazzite, com a 0.6.5 e uma Radeon 8060S, o relator compilou os provedores FSR e viu apenas Bilinear e FSR 1 nas Configurações. No Linux, essa lista sempre esconde FSR 3, FSR 4 e DLSS, e o botão ao lado leva à página FSR, onde a escolha é feita. O `game.log` mostrou a geração de quadros FSR 3 ativa e `MK8_FSR_FG is set: the FSR upscaler stays off`. Com a geração de quadros ligada, o runtime usa a imagem nativa e desliga a ampliação. A 8060S é RDNA 3.5, então o FSR 4 não estaria disponível de qualquer forma.

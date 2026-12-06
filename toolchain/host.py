@@ -682,6 +682,8 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_diagnostic_capture(runtime)
     from descriptor_sets import prepare as prepare_descriptor_sets
     prepare_descriptor_sets(runtime)
+    from anisotropy import prepare as prepare_anisotropy  # (#311; after castle_blur.py's vk_sampler)
+    prepare_anisotropy(runtime)
     return runtime
 
 
