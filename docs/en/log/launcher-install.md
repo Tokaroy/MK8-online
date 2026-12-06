@@ -15,7 +15,9 @@ Known limits, not yet tested on hardware:
 - The game window sits at 0x7000000000. On kernels with a 39-bit address space (Raspberry Pi OS with 4 KB pages) it can collide with libraries, and the game shows "can't reserve the game's memory window".
 - DLSS does not exist for ARM.
 
-Next steps: the ARM64 standalone Python in the launcher, and the packages (AppImage/tar) on CI's ARM runner. Publishing binaries first needs a test on real hardware.
+**Step 2: the launcher.** On Linux without Python 3.12, an AArch64 launcher installs the ARM64 standalone CPython 3.12.16 from the same pinned release (SHA-256 `75e8448c…4f67`, 29,468,926 bytes, checked against the downloaded file). DLSS and prebuilt FSR are Windows-only components, so nothing wrong is downloaded on ARM.
+
+Next step: the packages (AppImage/tar) on CI's ARM runner. Publishing binaries first needs a test on real hardware.
 
 ## Notice when DLSS/FSR does not upscale
 
