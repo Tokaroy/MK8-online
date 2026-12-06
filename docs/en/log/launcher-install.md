@@ -2,6 +2,21 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/launcher-install.md)
 
+## Linux on ARM64 (#309) — 2026-12-06
+
+**Step 1: the toolchain.** On Linux the game code is compiled on the player's machine by the system clang, and the target was fixed to x86-64. `toolchain/native.py` now picks the target from the architecture (`build_target`): on AArch64 it uses `--target=aarch64-linux-gnu -march=armv8-a` and the ABI id `mk8-linux-aarch64-v1`, so an x86-64 game library is never loaded on ARM, or the reverse. It also uses the default code model, because clang refuses `-mcmodel=large` with `-fPIC` on AArch64, and the default reaches ±4 GB against ~120 MB of game code. The `scripts/setup-linux.py` probe follows the same rule. Windows and Linux x86-64 are unchanged: the battery's game library was preserved.
+
+Why it is feasible:
+- The base runtime already runs on ARM64. Upstream is developed first on macOS Apple silicon, handles pages up to 16 KB (`PLAT_PAGE`) and reads AArch64 registers on faults.
+- `runtime/mk8` and the toolchain patches use nothing x86-specific.
+- The generated code keeps the portable SIMD lowering (`"simd": "c"`), which the guest patches are written against. Upstream's `asm` mode would be faster on ARM but would break those anchors.
+
+Known limits, not yet tested on hardware:
+- The game window sits at 0x7000000000. On kernels with a 39-bit address space (Raspberry Pi OS with 4 KB pages) it can collide with libraries, and the game shows "can't reserve the game's memory window".
+- DLSS does not exist for ARM.
+
+Next steps: the ARM64 standalone Python in the launcher, and the packages (AppImage/tar) on CI's ARM runner. Publishing binaries first needs a test on real hardware.
+
 ## Notice when DLSS/FSR does not upscale
 
 The runtime only applies FSR 3, FSR 4 or DLSS when the display is larger than the internal resolution. Otherwise it logs `display ... is smaller than render ...: not an upscale`, as in the #303 log (1920x1080 render in a 1280x720 window). The launcher accepted that combination without a notice. It now shows a notice under the upscaler in two cases. With a fixed resolution (1x to 4x) at or above the screen height, it says upscaling has no effect. With "Match display", it says upscaling only smooths edges. In both cases it suggests 50% or 75%. FSR 1, the default, never shows the notice. Test: `test_upscaler_hint_flags_resolutions_without_upscaling`.

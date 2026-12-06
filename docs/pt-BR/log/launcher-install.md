@@ -2,6 +2,21 @@
 
 [Índice](README.md) · [English](../../en/log/launcher-install.md)
 
+## Linux em ARM64 (#309) — 06/12/2026
+
+**Etapa 1: a toolchain.** No Linux, o código do jogo é compilado na própria máquina pelo clang do sistema, e o alvo era fixo em x86-64. O `toolchain/native.py` agora escolhe o alvo pela arquitetura (`build_target`): em AArch64 usa `--target=aarch64-linux-gnu -march=armv8-a` e o identificador de ABI `mk8-linux-aarch64-v1`, para que uma biblioteca x86-64 nunca seja carregada no ARM e vice-versa. Usa também o modelo de código padrão, porque o clang recusa `-mcmodel=large` com `-fPIC` no AArch64, e o padrão alcança ±4 GB, contra ~120 MB de código do jogo. A sonda do `scripts/setup-linux.py` segue a mesma regra. Windows e Linux x86-64 não mudam: a biblioteca do jogo da bateria foi preservada.
+
+Por que é viável:
+- O runtime de base já roda em ARM64. O upstream é desenvolvido primeiro no macOS Apple Silicon, trata páginas de até 16 KB (`PLAT_PAGE`) e lê registradores AArch64 nas falhas.
+- O `runtime/mk8` e os patches da toolchain não usam nada específico de x86.
+- O código gerado continua com o SIMD portável (`"simd": "c"`), sobre o qual os patches do guest foram escritos. O modo `asm` do upstream seria mais rápido no ARM, mas quebraria essas âncoras.
+
+Limites conhecidos, ainda sem teste em hardware:
+- A janela do jogo fica em 0x7000000000. Em kernels com espaço de 39 bits (Raspberry Pi OS com páginas de 4 KB), ela pode colidir com bibliotecas, e o jogo mostra "can't reserve the game's memory window".
+- O DLSS não existe para ARM.
+
+Próximas etapas: o Python standalone ARM64 no launcher e os pacotes (AppImage/tar) com o runner ARM do CI. Publicar binários exige primeiro um teste em hardware real.
+
 ## Aviso quando o DLSS/FSR não amplia a imagem
 
 O runtime só aplica FSR 3, FSR 4 ou DLSS quando a tela é maior que a resolução interna. Caso contrário, registra `display ... is smaller than render ...: not an upscale`, como no log da #303 (render 1920x1080 numa janela de 1280x720). O launcher aceitava essa combinação sem aviso. Agora mostra um aviso abaixo da ampliação em dois casos. Com resolução fixa (1x a 4x) igual ou maior que a altura da tela, avisa que a ampliação não tem efeito. Com resolução "Igual à tela", avisa que ela só suaviza as bordas. Nos dois casos, sugere 50% ou 75%. FSR 1, o padrão, nunca mostra o aviso. Teste: `test_upscaler_hint_flags_resolutions_without_upscaling`.

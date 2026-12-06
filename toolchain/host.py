@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import sys
 
-from native import (DEFAULT_COMPILER, GAME_ABI_ID, ROOT, TARGET, TARGET_FLAGS, TOOLS, WINDOWS, cc,
+from native import (CPU_LEVEL, DEFAULT_COMPILER, GAME_ABI_ID, LINUX_CODE_MODEL, ROOT, TARGET, TARGET_FLAGS, TOOLS, WINDOWS, cc,
                     compiler_env, compiler_path, default_workers, digest)
 
 DEPS = TOOLS / 'deps/packages/ucrt64'
@@ -1061,11 +1061,11 @@ def link_elf_game(archive, output, source, library, env):
     require_space(output, 4 * 1024**3 + sum(p.stat().st_size for p in objects.glob('*/*.o')))
     diagnostics = ROOT/'runtime/mk8/support/ubsan_report.c'
     pending = library.with_suffix('.pending.so')
-    run([*cc(), *TARGET_FLAGS, '-fuse-ld=lld', '-fPIC', '-mcmodel=large', '-shared',
+    run([*cc(), *TARGET_FLAGS, '-fuse-ld=lld', '-fPIC', *LINUX_CODE_MODEL, '-shared',
          '-DGAMELIB_ID="'+GAME_ABI_ID+'"', '-I'+str(source/'runtime'),
          '-o', pending, diagnostics, '-Wl,--whole-archive', archive, '-Wl,--no-whole-archive'], output/'game-link.log', env)
     pending.replace(library)
-    library.with_suffix('.so.id').write_text(GAME_ABI_ID+' x86-64-v2\n', encoding='utf-8')
+    library.with_suffix('.so.id').write_text(GAME_ABI_ID+' '+CPU_LEVEL+'\n', encoding='utf-8')
     return library
 
 
