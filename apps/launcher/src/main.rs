@@ -18,7 +18,6 @@ mod installer;
 #[cfg(any(windows, mk8_portable))]
 mod installer_ui;
 mod language;
-#[cfg(windows)]
 mod managed;
 mod manual;
 mod mii_download;
@@ -31,6 +30,7 @@ mod report;
 mod server;
 mod setup;
 mod startup;
+mod title_art;
 mod update;
 mod vulkan;
 
@@ -51,6 +51,16 @@ fn argument(args: &[String], name: &str) -> Option<String> {
         .position(|v| v == name)
         .and_then(|n| args.get(n + 1))
         .cloned()
+}
+
+/// `--name value` or `--name=value` (RecompLauncher passes optional files as one argument).
+fn file_argument(args: &[String], name: &str) -> Option<PathBuf> {
+    let joined = format!("{name}=");
+    args.iter()
+        .find_map(|arg| arg.strip_prefix(&joined).map(str::to_owned))
+        .or_else(|| argument(args, name))
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
 }
 
 /// `canonicalize` on Windows returns `\\?\C:\…`. In that verbatim form `/` is not a separator, so
@@ -104,16 +114,16 @@ pub(crate) fn fatal(message: &str) {
 }
 
 fn main() {
-    game_session::record_steam_launch();
     #[cfg(target_os = "linux")]
     unsafe {
+        game_session::record_steam_launch();
         // Steam reads its application ID from the process environment.
         mk8_session::steam::configure_process();
     }
     let args: Vec<String> = std::env::args().collect();
     let headless = args
         .iter()
-        .any(|v| v == "--headless" || v == "--no-browser" || v == "--play");
+        .any(|v| v == "--headless" || v == "--no-browser" || v == "--play" || v == "--prepare");
     #[cfg(target_os = "linux")]
     if update::is_handoff(&args) {
         if let Err(error) = update::run_handoff(&args) {
@@ -229,7 +239,10 @@ fn main() {
         console::attach_parent();
     }
     if let Err(error) = run(&args, headless) {
-        if headless {
+        if args.iter().any(|arg| arg == "--prepare") {
+            // (#207) RecompLauncher shows this line to the player.
+            eprintln!("MK8-online: {}", server::headless_text(&error.to_string()));
+        } else if headless {
             eprintln!("MK8-online: {error}");
         } else {
             fatal(&format!("O Launcher não pôde iniciar: {error}"));
@@ -421,7 +434,7 @@ fn run_at(root: PathBuf, args: &[String], headless: bool) -> Result<(), Error> {
     startup::validate_args(args)?;
     // The packaged launcher unpacks each version beside the others; its data stays in one folder for all
     // versions, so an update keeps the import, tools, builds and saves.
-    let portable_home = startup::portable_home(&std::env::current_exe()?)?;
+    let mut portable_home = startup::portable_home(&std::env::current_exe()?)?;
     #[cfg(target_os = "linux")]
     let default_data = if let Some(home) = &portable_home {
         home.join("data")
@@ -449,8 +462,23 @@ fn run_at(root: PathBuf, args: &[String], headless: bool) -> Result<(), Error> {
         .unwrap_or(default_data);
     fs::create_dir_all(&local)?;
     let local = canonical(&local)?;
-    if let Some(home) = portable_home {
-        portable::relocate(&home, &root, &local)?;
+    if let Some(home) = &mut portable_home {
+        portable::relocate(home, &root, &local)?;
+        *home = canonical(home)?;
+    }
+    if args.iter().any(|arg| arg == "--prepare") {
+        // (#207) RecompLauncher's setup step: no window, progress lines on stdout.
+        let mut app = launcher_app(root, &local, None)?;
+        let request = server::HeadlessPrepare {
+            base: file_argument(args, "--base"),
+            update: file_argument(args, "--update"),
+            keys: file_argument(args, "--keys"),
+            dlc: file_argument(args, "--dlc"),
+        };
+        let stdout = std::io::stdout();
+        return app
+            .prepare_headless(request, &mut stdout.lock())
+            .map_err(|error| server::headless_text(&error).into());
     }
     let direct = args.iter().any(|arg| arg == "--play");
     let needs_editor = direct
@@ -458,6 +486,7 @@ fn run_at(root: PathBuf, args: &[String], headless: bool) -> Result<(), Error> {
         && mk8_installer::mii::read(&local)?.is_none();
     let parent = (!headless || needs_editor).then(|| Arc::new(OnceLock::new()));
     let mut app = launcher_app(root, &local, parent.clone())?;
+    app.portable_home = portable_home;
     if direct && !needs_editor {
         return app.play_direct().map_err(Into::into);
     }

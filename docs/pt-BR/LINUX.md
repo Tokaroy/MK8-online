@@ -19,7 +19,7 @@ O AppImage inclui o launcher nativo para Linux, o importador e os fontes usados 
 1. **Ubuntu 24.04** — instale os [pacotes](#pacotes-do-ubuntu-2404) abaixo. Eles fornecem as bibliotecas da interface, o Python 3.12 e o compilador usado para preparar seu jogo. Mantenha instalado o driver Vulkan da sua GPU.
 2. **Steam Deck** — entre no modo desktop. Se tiver Distrobox e Podman em modo usuário, [crie um ambiente Ubuntu 24.04](#steam-deck-ubuntu-via-distrobox) e instale as dependências nele. Abra o AppImage nesse mesmo ambiente, agora e nas próximas vezes. Assim, as ferramentas ficam fora da partição de sistema do SteamOS. Use uma pasta gravável na sua área de usuário, com espaço para compilar o jogo. [Configuração do Distrobox](https://distrobox.it/compatibility/) · [Criação do ambiente](https://distrobox.it/usage/distrobox-create/)
 3. Baixe o AppImage **e** seu arquivo SHA-256 na mesma pasta e [inicie-o](#iniciar). O tar.gz da release também abre por `MK8-online/AppRun`.
-4. Siga **Instalação → Ferramentas → Arquivos do jogo → Build do jogo**. Selecione seus arquivos de jogo base, atualização 4.0.1 e chaves do console. O DLC é opcional.
+4. Em **Instalar → Arquivos do jogo**, selecione seus arquivos de jogo base, atualização 4.0.1 e chaves do console. O DLC é opcional. Escolha **Preparar jogo** para instalar as ferramentas que faltam e compilar o jogo, depois **Jogar agora**.
 
 Os dados ficam em `$XDG_DATA_HOME/MK8-online` ou `~/.local/share/MK8-online`. Mantenha o launcher e os dados em pastas graváveis. Para relatar um problema, envie a distribuição, a GPU, o driver, o modo de jogo e o relatório da tela **Suporte**.
 
@@ -41,9 +41,11 @@ Para usar a fonte alternativa do sistema, instale a DejaVu Sans no ambiente em q
 
 ### Outras distribuições (Arch, CachyOS, Fedora)
 
+O AppImage e o arquivo tar usam a biblioteca WebKitGTK 4.1 do ambiente que executa o launcher. No Fedora, instale `webkit2gtk4.1` e `bsdtar` com `sudo dnf install webkit2gtk4.1 bsdtar`. No SteamOS, instale `libwebkit2gtk-4.1-0` e `libarchive-tools` com `sudo apt install libwebkit2gtk-4.1-0 libarchive-tools` dentro do Distrobox Ubuntu e abra o launcher no mesmo contêiner. Se o AppImage fechar imediatamente, execute-o no terminal para ver qual dependência falta e como instalá-la. [Pacote do Fedora](https://packages.fedoraproject.org/pkgs/webkitgtk/webkit2gtk4.1/)
+
 A etapa de ferramentas precisa de um **Python 3.12** de 64 bits. Distribuições com `python3` mais novo costumam não ter `python3.12`: instale pelo AUR (`python312`), com `pyenv install 3.12` ou com `uv python install 3.12`. O launcher procura `MK8_PYTHON312`, `python3.12`, um `python3` que seja 3.12 e as instalações do pyenv, uv e asdf; para indicar um específico, abra o launcher com `MK8_PYTHON312=/caminho/para/python3.12`.
 
-Mantenha essa instalação do Python disponível, pois o ambiente de ferramentas usa links simbólicos para ela. Se a instalação deixar um ambiente incompleto, execute **Ferramentas** novamente. A preparação preserva o ambiente antigo em `local/python-incomplete-*/`, no diretório da versão ativa, e cria um novo.
+Mantenha essa instalação do Python disponível, pois o ambiente de ferramentas usa links simbólicos para ela. Se a instalação deixar um ambiente incompleto, tente **Preparar jogo** de novo. A preparação preserva o ambiente antigo em `local/python-incomplete-*/`, no diretório da versão ativa, e cria um novo.
 
 No Arch, os pacotes de compilação equivalentes são:
 
@@ -53,12 +55,24 @@ sudo pacman -S --needed base-devel clang lld llvm cmake ninja pkgconf curl vulka
 
 O jogo usa as bibliotecas (FFmpeg, SDL) do ambiente em que foi compilado. Em sistemas imutáveis (SteamOS, Bazzite, Fedora Atomic), compile **e abra** o launcher dentro do mesmo Distrobox; abri-lo fora dele falha com `error while loading shared libraries`. Sem DejaVu Sans, o jogo usa uma fonte TrueType indicada pelo fontconfig.
 
+### Login no Nextendo
+
+O runtime 0.7.0 lembra o login no Nextendo pelo chaveiro Secret Service do ambiente gráfico. Ele usa a biblioteca `libsecret-1.so.0` no ambiente que executa o jogo, com um provedor Secret Service como o GNOME Keyring ou o KWallet configurado para Secret Service. Se o chaveiro estiver indisponível, o login dura pela sessão atual do launcher. **Online → Nextendo → Sair do Nextendo** remove o login salvo.
+
 ### Steam Deck: Ubuntu via Distrobox
 
 ```sh
 distrobox create --name mk8-ubuntu --image docker.io/library/ubuntu:24.04
 distrobox enter mk8-ubuntu
 ```
+
+Após preparar o jogo, um atalho da Steam pode executar um script que define `APP` com o caminho absoluto do AppImage executável e inicia o modo Solo diretamente:
+
+```sh
+exec distrobox enter --name mk8-ubuntu -- "$APP" --appimage-extract-and-run --play
+```
+
+Na v0.6.3, o relator conseguiu jogar assim no modo desktop. No modo de jogo, a Steam mostrou a tela de carregamento enquanto o jogo rodava em segundo plano. [Issue #232](https://github.com/Vnnc1/MK8-online/issues/232)
 
 ### Iniciar
 

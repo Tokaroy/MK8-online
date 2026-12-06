@@ -21,8 +21,8 @@ enum { MK8_MENU_TOGGLE, MK8_MENU_CHOICE, MK8_MENU_NUMBER, MK8_MENU_INFO, MK8_MEN
 
 // Ordered like the Native pages. Other renderers can group the same options differently.
 #define MK8_MENU_FIELDS(T,C,S) \
-    C(ASPECT, VIDEO, "Aspect ratio", aspect, aspects, NULL, 0, ALWAYS, "Solo 16:9-32:9; other views: 16:9.") \
-    S(CAMERA_DISTANCE, VIDEO, "Driving camera distance", NUMBER, "Solo forward and rear. 100% is stock.") \
+    C(ASPECT, VIDEO, "Aspect ratio", aspect, aspects, NULL, 1, ALWAYS, "Up to 32:9 in supported single views.") \
+    S(CAMERA_DISTANCE, VIDEO, "Driving camera distance", NUMBER, "Forward and rear views. 100% is stock.") \
     T(SPLIT_SCREEN_60FPS, VIDEO, "Split-screen 60 FPS", split_screen_60fps, false, ALWAYS, "Target 60 FPS per view with 3-4 players.") \
     T(BLOOM, VIDEO, "Bloom", bloom, true, ALWAYS, "Add a glow around bright objects.") \
     T(FULLSCREEN, VIDEO, "Fullscreen", fullscreen, false, ALWAYS, "F11 also toggles fullscreen.") \
@@ -40,6 +40,7 @@ enum { MK8_MENU_TOGGLE, MK8_MENU_CHOICE, MK8_MENU_NUMBER, MK8_MENU_INFO, MK8_MEN
     S(VOLUME, AUDIO, "Master Volume", NUMBER, "Adjust the game audio level.") \
     T(REVERB, AUDIO, "Reverb", reverb, true, ALWAYS, "Enable the game's room reverb.") \
     T(MOVIE_AUDIO, AUDIO, "Movie audio", movie_audio, true, ALWAYS, "Used by the next movie.") \
+    T(COURSE_MUSIC, AUDIO, "Course music", course_music, true, ALWAYS, "Off silences track and Super Star music.") \
     T(MUTE_IN_BACKGROUND, AUDIO, "Mute in background", mute_in_background, false, ALWAYS, "Mute while another app has focus.") \
     C(LANGUAGE, CONTROLS, "Game language", language, g_language_names, NULL, LANG_AUTO, ON_RESTART, "Applies after restarting the game.") \
     C(PROMPTS, CONTROLS, "Button icons", prompts, prompts, NULL, PROMPTS_AUTO, ALWAYS, "Choose controller button icons.") \

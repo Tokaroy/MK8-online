@@ -19,7 +19,7 @@ The AppImage contains the native Linux launcher, the importer and the sources us
 1. **Ubuntu 24.04** — install the [packages](#ubuntu-2404-packages) below. They supply the desktop libraries, Python 3.12 and the compiler that builds your own game. Keep the Vulkan driver for your GPU installed.
 2. **Steam Deck** — switch to Desktop Mode. If Distrobox and rootless Podman are available, [create an Ubuntu 24.04 container](#steam-deck-ubuntu-via-distrobox) and install the dependencies there. Run the AppImage, now and on later launches, inside that same container. This keeps development packages off the SteamOS system partition. Use a writable folder in your home directory with ample space. [Distrobox setup](https://distrobox.it/compatibility/) · [Creating a container](https://distrobox.it/usage/distrobox-create/)
 3. Download **both** the AppImage and its checksum to the same folder, then [launch it](#launch). The tar.gz in Releases also opens via `MK8-online/AppRun`.
-4. Follow **Install → Tools → Game files → Build the game**. Select your own base game, 4.0.1 update and console keys. DLC is optional.
+4. In **Install → Game files**, select your own base game, 4.0.1 update and console keys. DLC is optional. Choose **Prepare game** to install missing tools and build the game, then **Play now**.
 
 Data defaults to `$XDG_DATA_HOME/MK8-online` or `~/.local/share/MK8-online`. Keep the launcher and its data in writable locations. When reporting an issue, include the distro, GPU/driver, mode and the report from **Support**.
 
@@ -41,9 +41,11 @@ For the system font fallback, install DejaVu Sans in the environment where you r
 
 ### Other distributions (Arch, CachyOS, Fedora)
 
+The AppImage and tarball use the WebKitGTK 4.1 library of the environment that runs the launcher. On Fedora, install `webkit2gtk4.1` and `bsdtar` with `sudo dnf install webkit2gtk4.1 bsdtar`. On SteamOS, install `libwebkit2gtk-4.1-0` and `libarchive-tools` with `sudo apt install libwebkit2gtk-4.1-0 libarchive-tools` inside the Ubuntu Distrobox and run the launcher from there. If the AppImage closes immediately, run it in a terminal to see the missing dependency and install command. [Fedora package](https://packages.fedoraproject.org/pkgs/webkitgtk/webkit2gtk4.1/)
+
 The tools step needs a 64-bit **Python 3.12**. Distributions that ship a newer `python3` usually have no `python3.12`: install it from the AUR (`python312`), with `pyenv install 3.12` or with `uv python install 3.12`. The launcher looks for `MK8_PYTHON312`, `python3.12`, a `python3` that is 3.12, and the pyenv, uv and asdf installs; to point at a specific one, start the launcher with `MK8_PYTHON312=/path/to/python3.12`.
 
-Keep that Python installation available because the tools environment links to it. If setup leaves an incomplete environment, run **Tools** again. Setup preserves the old environment under `local/python-incomplete-*/` inside the active version directory and creates a fresh one.
+Keep that Python installation available because the tools environment links to it. If setup leaves an incomplete environment, retry **Prepare game**. Setup preserves the old environment under `local/python-incomplete-*/` inside the active version directory and creates a fresh one.
 
 On Arch, the equivalent build packages are:
 
@@ -53,12 +55,24 @@ sudo pacman -S --needed base-devel clang lld llvm cmake ninja pkgconf curl vulka
 
 The game uses the libraries (FFmpeg, SDL) of the environment it was built in. On immutable systems (SteamOS, Bazzite, Fedora Atomic), build **and start** the launcher inside the same Distrobox; starting it outside fails with `error while loading shared libraries`. Without DejaVu Sans, the game uses a TrueType font that fontconfig points to.
 
+### Nextendo sign-in
+
+The 0.7.0 runtime remembers your Nextendo sign-in through your desktop's Secret Service keyring. It uses `libsecret-1.so.0` from the environment that runs the game, with a Secret Service provider such as GNOME Keyring or KWallet configured for Secret Service. If the keyring is unavailable, sign-in lasts for the current launcher session. **Online → Nextendo → Sign out** removes the saved sign-in.
+
 ### Steam Deck: Ubuntu via Distrobox
 
 ```sh
 distrobox create --name mk8-ubuntu --image docker.io/library/ubuntu:24.04
 distrobox enter mk8-ubuntu
 ```
+
+After setting up the game, a Steam shortcut can run a script that sets `APP` to the absolute path of the executable AppImage and starts Solo directly:
+
+```sh
+exec distrobox enter --name mk8-ubuntu -- "$APP" --appimage-extract-and-run --play
+```
+
+On v0.6.3 the reporter could play this way in Desktop Mode. In Game Mode Steam showed its loading screen while the game ran in the background. [Issue #232](https://github.com/Vnnc1/MK8-online/issues/232)
 
 ### Launch
 

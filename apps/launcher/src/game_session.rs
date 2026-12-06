@@ -14,6 +14,9 @@ pub struct Request {
     pub network: Option<(String, u8)>,
     pub username: String,
     pub candidate: bool,
+    #[cfg(target_os = "linux")]
+    #[serde(default)]
+    pub steam_shortcut: Option<SteamShortcut>,
     /// "host" or "guest": the runtime enters the LAN room by itself (MK8_AUTO_LAN, runtime/mk8/net/auto_lan.c).
     #[serde(default)]
     pub auto_lan: Option<String>,
@@ -25,8 +28,83 @@ pub struct Request {
     pub nextendo_session: Option<String>,
 }
 
-pub fn spawn(request: &Request) -> Result<Child> {
-    supervisor::spawn_request("--game-supervisor", request).inspect_err(|error| {
+#[cfg(windows)]
+pub fn request_close(pid: u32) -> Result<()> {
+    use windows_sys::Win32::{
+        Foundation::{CloseHandle, HWND, INVALID_HANDLE_VALUE, LPARAM},
+        System::Diagnostics::ToolHelp::{
+            CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
+            TH32CS_SNAPPROCESS,
+        },
+        UI::WindowsAndMessaging::{
+            EnumWindows, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, WM_CLOSE,
+        },
+    };
+
+    struct Target {
+        pids: Vec<u32>,
+        posted: bool,
+    }
+
+    unsafe extern "system" fn close_window(hwnd: HWND, data: LPARAM) -> windows_sys::core::BOOL {
+        let target = unsafe { &mut *(data as *mut Target) };
+        let mut owner = 0;
+        unsafe {
+            GetWindowThreadProcessId(hwnd, &mut owner);
+            if target.pids.contains(&owner) && IsWindowVisible(hwnd) != 0 {
+                target.posted |= PostMessageW(hwnd, WM_CLOSE, 0, 0) != 0;
+            }
+        }
+        1
+    }
+
+    // Windows can relaunch the game executable as a child to reserve its address space.
+    let mut pids = vec![pid];
+    let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) };
+    if snapshot != INVALID_HANDLE_VALUE {
+        let mut names = Vec::new();
+        let mut entry = PROCESSENTRY32W {
+            dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
+            ..unsafe { std::mem::zeroed() }
+        };
+        let mut found = unsafe { Process32FirstW(snapshot, &mut entry) };
+        while found != 0 {
+            if entry.th32ProcessID == pid || entry.th32ParentProcessID == pid {
+                names.push((entry.th32ProcessID, entry.szExeFile));
+            }
+            found = unsafe { Process32NextW(snapshot, &mut entry) };
+        }
+        unsafe { CloseHandle(snapshot) };
+        if let Some((_, executable)) = names.iter().find(|(owner, _)| *owner == pid) {
+            pids.extend(names.iter().filter_map(|(owner, name)| {
+                (*owner != pid && name == executable).then_some(*owner)
+            }));
+        }
+    }
+    let mut target = Target {
+        pids,
+        posted: false,
+    };
+    unsafe { EnumWindows(Some(close_window), &mut target as *mut Target as LPARAM) };
+    if target.posted {
+        Ok(())
+    } else {
+        Err("A janela do jogo ainda não está disponível. Tente novamente.".into())
+    }
+}
+
+#[cfg(target_os = "linux")]
+pub fn request_close(pid: u32) -> Result<()> {
+    // SDL converts SIGINT to the same quit event as closing its window.
+    if unsafe { libc::kill(pid as libc::pid_t, libc::SIGINT) } == 0 {
+        Ok(())
+    } else {
+        Err(std::io::Error::last_os_error().to_string())
+    }
+}
+
+pub fn spawn(request: &Request) -> Result<(Child, u32)> {
+    supervisor::spawn_game(request).inspect_err(|error| {
         crate::report::record_launch_failure(
             &request.local,
             &request.install.executable.path,
@@ -37,12 +115,16 @@ pub fn spawn(request: &Request) -> Result<Child> {
 
 pub fn run() -> Result<i32> {
     let request: Request = supervisor::read_request()?;
+    #[cfg(target_os = "linux")]
+    if let Some(shortcut) = &request.steam_shortcut {
+        shortcut.configure_game(request.network.is_none() && !request.nextendo);
+    }
     let _guards = acquire_game(&request.root, &request.local)
         .map_err(|e| format!("acquire game locks: {e}"))?;
     if request.candidate {
-        mk8_installer::validate_candidate(&request.install)
+        mk8_installer::validate_candidate(&request.install, &request.local)
     } else {
-        mk8_installer::validate_installation(&request.install)
+        mk8_installer::validate_installation(&request.install, &request.local)
     }
     .map_err(|e| format!("validate game installation: {e}"))?;
     crate::vulkan::check(&request.install, &request.local)
@@ -61,10 +143,9 @@ pub fn run() -> Result<i32> {
     #[cfg(target_os = "linux")]
     crate::fsr::configure(&request.local).map_err(|e| format!("configure FSR: {e}"))?;
     #[cfg(target_os = "linux")]
-    if steam_needs_x11(
-        STEAM_LAUNCH.load(std::sync::atomic::Ordering::Relaxed),
-        |key| std::env::var_os(key).is_some_and(|value| !value.is_empty()),
-    ) {
+    if steam_needs_x11(request.steam_shortcut.is_some(), |key| {
+        std::env::var_os(key).is_some_and(|value| !value.is_empty())
+    }) {
         std::env::set_var("SDL_VIDEODRIVER", "x11");
     }
     crate::debug_options::configure(&request.local)
@@ -125,9 +206,16 @@ pub fn run() -> Result<i32> {
     if request.nextendo && (request.network.is_some() || request.auto_lan.is_some()) {
         return Err("validate game mode: Nextendo não pode usar uma sala LAN/Steam.".into());
     }
+    std::env::remove_var("MK8_NEXTENDO_CREDENTIAL");
     let mut game = if request.nextendo {
         if let Some(name) = request.nextendo_session.as_ref() {
             std::env::set_var("MK8_NEXTENDO_SESSION", name);
+            if !mk8_installer::nextendo_test_configured() {
+                std::env::set_var(
+                    "MK8_NEXTENDO_CREDENTIAL",
+                    crate::nextendo_session::credential_target(&request.local),
+                );
+            }
         } else {
             std::env::remove_var("MK8_NEXTENDO_SESSION");
         }
@@ -148,7 +236,7 @@ pub fn run() -> Result<i32> {
     }
     .map_err(|e| format!("start game: {e}"))?;
     // Once the game exists, a closed UI pipe must not kill it or release its locks.
-    let _ = supervisor::ready();
+    let _ = supervisor::game_ready(game.id());
     let exit = game.wait().map_err(|e| e.to_string())?;
     Ok(exit.code().unwrap_or(1))
 }
@@ -174,12 +262,7 @@ fn ctgp_menu_overlay(request: &Request, pack: &std::path::Path) -> Result<Option
             .ok_or_else(|| "Caminho do layout do menu inválido.".into());
     }
     let output = request.local.join("derived/settings-ctgp");
-    let python = if cfg!(windows) {
-        "local/python/Scripts/python.exe"
-    } else {
-        "local/python/bin/python"
-    };
-    let mut command = std::process::Command::new(request.root.join(python));
+    let mut command = std::process::Command::new(crate::setup::local_python(&request.root));
     command
         .arg(request.root.join("toolchain/settings_layout.py"))
         .arg(&menu.path)
@@ -190,14 +273,20 @@ fn ctgp_menu_overlay(request: &Request, pack: &std::path::Path) -> Result<Option
         use std::os::windows::process::CommandExt;
         command.creation_flags(0x08000000);
     }
-    let result = command.output().map_err(|e| {
-        let cwd = std::env::current_dir()
-            .map_or_else(|_| "<unavailable>".into(), |p| p.display().to_string());
-        format!(
-            "run layout helper (executable={:?}, cwd={cwd:?}): {e}",
-            command.get_program()
-        )
-    })?;
+    let result = match command.output() {
+        Ok(result) => result,
+        // A new launcher version has its own Tools directory. The runtime already supports a
+        // custom CTGP menu without the optional wrench overlay.
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => {
+            let cwd = std::env::current_dir()
+                .map_or_else(|_| "<unavailable>".into(), |p| p.display().to_string());
+            return Err(format!(
+                "run layout helper (executable={:?}, cwd={cwd:?}): {error}",
+                command.get_program()
+            ));
+        }
+    };
     if !result.status.success() {
         return Err(format!(
             "Could not combine CTGP and Settings layouts: {}",
@@ -207,15 +296,49 @@ fn ctgp_menu_overlay(request: &Request, pack: &std::path::Path) -> Result<Option
     Ok(Some(output))
 }
 
-static STEAM_LAUNCH: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+#[cfg(target_os = "linux")]
+#[derive(Clone, Serialize, Deserialize)]
+pub struct SteamShortcut {
+    app_id: Option<std::ffi::OsString>,
+    game_id: Option<std::ffi::OsString>,
+}
 
-/// Was the launcher started by Steam? Read at startup, before the launcher sets `SteamAppId` itself for Steam rooms
-/// (crates/session/src/steam.rs).
+#[cfg(target_os = "linux")]
+impl SteamShortcut {
+    fn configure_game(&self, solo: bool) {
+        if !solo {
+            return;
+        }
+        for (key, value) in [("SteamAppId", &self.app_id), ("SteamGameId", &self.game_id)] {
+            if let Some(value) = value {
+                std::env::set_var(key, value);
+            } else {
+                std::env::remove_var(key);
+            }
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+static STEAM_SHORTCUT: std::sync::OnceLock<SteamShortcut> = std::sync::OnceLock::new();
+
+#[cfg(target_os = "linux")]
+pub fn steam_shortcut() -> Option<SteamShortcut> {
+    STEAM_SHORTCUT.get().cloned()
+}
+
+/// Capture the shortcut before Steam room initialization changes the launcher's IDs.
+#[cfg(target_os = "linux")]
 pub fn record_steam_launch() {
-    let by_steam = ["SteamGameId", "SteamAppId", "SteamClientLaunch"]
+    if ["SteamGameId", "SteamAppId", "SteamClientLaunch"]
         .iter()
-        .any(|key| std::env::var_os(key).is_some_and(|value| !value.is_empty()));
-    STEAM_LAUNCH.store(by_steam, std::sync::atomic::Ordering::Relaxed);
+        .any(|key| std::env::var_os(key).is_some_and(|value| !value.is_empty()))
+    {
+        STEAM_SHORTCUT.get_or_init(|| SteamShortcut {
+            app_id: std::env::var_os("SteamAppId"),
+            game_id: std::env::var_os("SteamGameId"),
+        });
+    }
 }
 
 /// Steam on a Wayland desktop does not follow focus from the launcher to the game window, and the Steam Controller
@@ -248,9 +371,9 @@ pub fn nextendo_message(reason: &str, language: &str) -> String {
     let pick = |pt, en, es| crate::language::pick(language, pt, en, es);
     match reason {
         "discord_unlinked" => pick(
-            "O Nextendo recusou o jogo online desta conta: vincule uma conta do Discord em nextendo.network (página da conta) e tente de novo.",
-            "Nextendo refused online play for this account: link a Discord account at nextendo.network (account page) and try again.",
-            "Nextendo rechazó el juego en línea de esta cuenta: vincula una cuenta de Discord en nextendo.network (página de la cuenta) e inténtalo de nuevo.",
+            "Vincule o Discord em Online → Nextendo → Gerenciar conta e tente novamente.",
+            "Link Discord under Online → Nextendo → Manage account, then try again.",
+            "Vincula Discord en En línea → Nextendo → Gestionar cuenta y vuelve a intentarlo.",
         ),
         "unverified" => pick(
             "O Nextendo recusou o jogo online desta conta: confirme o e-mail pela mensagem do Nextendo ou em nextendo.network.",
@@ -351,6 +474,41 @@ pub fn exit_reason(log: &str, code: Option<i32>, language: &str) -> Option<Strin
 #[cfg(test)]
 mod tests {
     use super::{exit_reason, nextendo_message, nextendo_refusal_code};
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn solo_keeps_the_shortcut_identity_and_rooms_keep_the_configured_id() {
+        const PROBE: &str = "MK8_TEST_SHORTCUT";
+        if std::env::var_os(PROBE).is_some() {
+            super::record_steam_launch();
+            let shortcut = super::steam_shortcut().unwrap();
+            let original = std::env::var_os("SteamAppId");
+            // Model the launcher-to-supervisor request crossing a process boundary.
+            let encoded = serde_json::to_vec(&shortcut).unwrap();
+            let received: super::SteamShortcut = serde_json::from_slice(&encoded).unwrap();
+            std::env::set_var("SteamAppId", "777");
+            std::env::set_var("SteamGameId", "777");
+            received.configure_game(false);
+            assert_eq!(std::env::var("SteamAppId").unwrap(), "777");
+            assert_eq!(std::env::var("SteamGameId").unwrap(), "777");
+            received.configure_game(true);
+            assert_eq!(std::env::var_os("SteamAppId"), original);
+            assert_eq!(
+                std::env::var("SteamGameId").unwrap(),
+                "12979583980323618816"
+            );
+            return;
+        }
+        for app_id in [None, Some("0")] {
+            let mut cmd = std::process::Command::new(std::env::current_exe().unwrap());
+            cmd.args(["--exact", "game_session::tests::solo_keeps_the_shortcut_identity_and_rooms_keep_the_configured_id"])
+                .env(PROBE, "1").env("SteamGameId", "12979583980323618816").env_remove("SteamAppId");
+            if let Some(id) = app_id {
+                cmd.env("SteamAppId", id);
+            }
+            assert!(cmd.status().unwrap().success());
+        }
+    }
 
     #[test]
     fn reports_the_last_fatal_or_windows_loader_status_without_guessing() {
@@ -478,13 +636,13 @@ mod tests {
                    BAAS adapter unavailable or online access refused.\n";
         assert!(nextendo_refusal(log, "en")
             .unwrap()
-            .contains("link a Discord account"));
+            .contains("Online → Nextendo → Manage account"));
         assert!(nextendo_refusal(log, "pt-BR")
             .unwrap()
-            .contains("vincule uma conta do Discord"));
+            .contains("Online → Nextendo → Gerenciar conta"));
         assert!(nextendo_refusal(log, "es")
             .unwrap()
-            .contains("vincula una cuenta de Discord"));
+            .contains("En línea → Nextendo → Gestionar cuenta"));
         let unverified = "[nextendo] online status: refused: unverified\n";
         assert!(nextendo_refusal(unverified, "en")
             .unwrap()

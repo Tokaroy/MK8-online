@@ -2,6 +2,22 @@
 
 [Índice](README.md) · [English](../../en/log/ctgp-dlc.md)
 
+## Desativar arquivos danificados do Booster Course Pass
+
+Na base Windows da 0.7.0 em `40defe28`, alterar um byte de uma instalação isolada do Booster Course Pass desabilitava a opção na interface. O launcher recusava desativar o DLC e impedia a abertura do jogo base mesmo com a preferência desativada.
+
+O launcher agora permite desativar o DLC danificado. A verificação de inicialização continua conferindo os arquivos do jogo base e exige os hashes do DLC quando o pacote está ativo. Com a mesma cópia danificada, o launcher recusou abrir com o DLC ativo e recusou reativá-lo depois da desativação. O jogo base com o DLC desativado e a instalação com o DLC restaurado chegaram ao menu principal e encerraram normalmente. O runtime só montou o DLC após a restauração, e os saves de origem permaneceram intactos.
+
+O launcher combinado Windows 0.7.0-preview.1 repetiu o teste em **Jogar → Conteúdo adicional** e **Iniciar offline**, com o runtime 4.0.1 da prévia. A opção salvou a preferência desativada após a falha e permitiu reativar o DLC depois do reparo. As duas sessões chegaram ao menu principal e terminaram normalmente. O launcher, o manifesto do runtime, as configurações, os arquivos do DLC e os saves da prévia ativa foram preservados.
+
+## Inicialização com menu personalizado do CTGP antes de instalar as ferramentas (#259)
+
+Uma atualização do launcher pode selecionar uma nova pasta de ferramentas enquanto a build e o pacote CTGP instalado continuam válidos. Se faltar o executável Python que combina os layouts, o jogo solo e as salas Steam abrem com o próprio menu do CTGP. Use F1 para acessar as configurações. Execute **Instalar → Ferramentas** no novo launcher para restaurar o menu da chave inglesa. Uma falha do script depois de iniciar ainda impede a abertura do jogo.
+
+## Entrada ausente do Booster Course Pass
+
+Se o importador não encontrar o conteúdo obrigatório do Booster Course Pass, inclusive após buscar entradas equivalentes em pacotes reempacotados, o log da importação e o ZIP de suporte incluem a contagem de nomes NCA/NCZ padrão no pacote e listam até 32 deles. A lista exclui tickets, chaves e o conteúdo dos arquivos. Isso ajuda a investigar a entrada ausente em #225, #250, #251 e #257.
+
 ## Disposição padrão das copas no launcher Windows 0.6.4
 
 Na primeira importação, o launcher seleciona 16 copas adicionais para as 64 pistas do CTGP. A prévia mostra 12 copas do jogo base, 12 da DLC opcional e 16 do CTGP. As outras disposições ficam disponíveis antes de importar. Ao reabrir um pacote instalado, o launcher lê a disposição do manifesto, inclusive a disposição do jogo base nos manifestos antigos.

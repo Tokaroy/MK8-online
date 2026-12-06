@@ -1,4 +1,5 @@
 """Build the launcher with its allowlisted preparation payload embedded."""
+import json
 import os
 from pathlib import Path
 import shutil
@@ -9,6 +10,8 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from cargo_target import target_dir
 from launcher_payload import write_payload
 from package_guard import audit_archive
+from recomplauncher import NAME as RECOMPLAUNCHER, manifest as recomplauncher_manifest
+from release import workspace_version
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = target_dir()
@@ -51,9 +54,13 @@ def main():
             archive.write(launcher, LAUNCHER)
             archive.writestr("portable.txt", "MK8-online portable mode\n")
             archive.write(ROOT / "LICENSE", "LICENSE")
+            # (#207) RecompLauncher reads this beside the executable at the top of the zip.
+            archive.writestr(RECOMPLAUNCHER, json.dumps(recomplauncher_manifest(workspace_version()), indent=2) + "\n")
             archive.writestr("README.txt", "Extract to a writable folder. Run Launcher.exe to prepare your own game files.\n"
                              "Run Launcher.exe --play to start an already prepared game without the launcher window.\n"
-                             "Data is stored in portable/. Keep this folder when updating Launcher.exe.\n"
+                             "Saves and settings are stored in portable/data/ by default.\n"
+                             "Under Support, use Portable mode to find the folder to move and Download portable ZIP to update.\n"
+                             "Close the game and launcher before replacing Launcher.exe. Keep portable.txt and portable/.\n"
                              "Open this version once before moving it. Close all MK8 processes, then move the whole folder.\n"
                              "Internal paths are repaired automatically on next start; metadata backups are retained.\n"
                              "Files selected outside portable/ are external dependencies: include them inside the tree before preparing.\n"

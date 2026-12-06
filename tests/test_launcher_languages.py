@@ -25,6 +25,63 @@ class LanguageTests(unittest.TestCase):
         cls.browser.close()
         cls.pw.stop()
 
+    def test_launcher_log_uses_the_selected_language(self):
+        page = self.browser.new_page(locale="en-US")
+        self.addCleanup(page.close)
+
+        def route(request):
+            path = request.request.url.removeprefix("http://mk8.test/")
+            if path == "api/language":
+                request.fulfill(json={"ok": True})
+            elif not path:
+                request.fulfill(content_type="text/html", body=(
+                    '<meta name="mk8-language" content="en"><meta name="mk8-token" content="test">'
+                    '<select id="language"><option>en</option><option>es</option><option>pt-BR</option></select>'
+                    '<p id="warning"></p><pre id="log"></pre><script src="/i18n.js"></script>'
+                ))
+            else:
+                request.fulfill(path=WEB / path)
+
+        page.route("http://mk8.test/**", route)
+        page.goto("http://mk8.test/")
+        raw = (
+            "== Etapa 1/1: Importação do Booster Course Pass ==\n"
+            "  File \"C:\\Example\\import_dlc.py\", line 119\n"
+            "ValueError: DLC: dados do jogo fora da pasta selecionada.\n"
+            "Etapa 1/1 (Importação do Booster Course Pass) falhou (exit code: 1). "
+            "DLC: dados do jogo fora da pasta selecionada. Consulte o log, corrija e tente de novo.\n"
+        )
+        member = "a3e030a30e112d39de059a24f7c80b63.nca"
+        warning = (
+            "Etapa 1/1 (Importação do Booster Course Pass) falhou (exit code: 1). "
+            f"DLC: falta o arquivo {member} (ou a variante .ncz) no NSP/NSZ do Booster Course Pass "
+            "0100152000023001 v65536. Consulte o log, corrija e tente de novo."
+        )
+        page.evaluate("""async ([raw, warning]) => {
+            await i18n.ready;
+            i18n.log(document.getElementById('log'), raw);
+            i18n.text(document.getElementById('warning'), warning, { translateFields: true });
+        }""", [raw, warning])
+        log = page.locator("#log")
+        notice = page.locator("#warning")
+        expect(log).to_contain_text("Step 1/1: Booster Course Pass import")
+        expect(log).to_contain_text("ValueError: DLC: game data is outside the selected folder.")
+        expect(log).to_contain_text("Step 1/1 (Booster Course Pass import) failed (exit code: 1). DLC: game data is outside")
+        self.assertIn('  File "C:\\Example\\import_dlc.py", line 119\n', log.text_content())
+        expect(notice).to_have_text(
+            "Step 1/1 (Booster Course Pass import) failed (exit code: 1). "
+            f"DLC: the Booster Course Pass 0100152000023001 v65536 NSP/NSZ is missing {member} "
+            "or its .ncz variant. Check the log, fix the error, and try again."
+        )
+        page.select_option("#language", "es")
+        expect(log).to_contain_text("Paso 1/1:")
+        expect(log).to_contain_text("ValueError: DLC: los datos del juego están fuera de la carpeta seleccionada.")
+        expect(notice).to_contain_text(f"en el NSP/NSZ del Booster Course Pass 0100152000023001 v65536 falta {member}")
+        page.select_option("#language", "pt-BR")
+        expect(page.locator("html")).to_have_attribute("lang", "pt-BR")
+        self.assertEqual(raw, log.text_content())
+        self.assertEqual(warning, notice.text_content())
+
     def start_launcher(self, folder):
         state_file = folder / "launcher.json"
         if state_file.exists():
@@ -56,7 +113,8 @@ class LanguageTests(unittest.TestCase):
                     page.goto(url)
                 self.assertEqual(initial_status.value.headers["x-mk8-language"], "en")
                 expect(page.get_by_role("heading", name="Installation", exact=True)).to_be_visible()
-                page.get_by_role("button", name="Play", exact=True).click()
+                page.locator('[data-tab="play"]').click()
+                page.locator("#play-language").click()
                 game_language = page.locator("#play-game-language")
                 expect(game_language.locator('option[value="es"]')).to_have_text("Spanish (Spain)")
                 expect(game_language.locator('option[value="es-419"]')).to_have_text("Spanish (Latin America)")
@@ -69,8 +127,8 @@ class LanguageTests(unittest.TestCase):
                 page.get_by_role("button", name="Settings", exact=True).click()
                 page.get_by_role("tab", name="Controls", exact=True).click()
                 vibration = page.get_by_role("slider", name="Rumble intensity")
-                expect(vibration).to_have_value("100")
-                expect(vibration).to_have_attribute("aria-valuetext", "100%")
+                expect(vibration).to_have_value("25")
+                expect(vibration).to_have_attribute("aria-valuetext", "25%")
                 vibration.fill("35")
                 expect(vibration).to_have_attribute("aria-valuetext", "35%")
                 page.get_by_role("button", name="Save settings", exact=True).click()
@@ -80,18 +138,20 @@ class LanguageTests(unittest.TestCase):
                 token = page.locator('meta[name="mk8-token"]').get_attribute("content")
                 saved = page.request.post(url + "/api/username", headers={"X-MK8-Token": token}, data=json.dumps({"name": "Instalar"}))
                 self.assertTrue(saved.json()["ok"])
-                page.get_by_role("button", name="Multiplayer", exact=True).click()
-                expect(page.locator("#mp-mii-text")).to_have_text("Create your Mii to open or join rooms.")
+                page.get_by_role("button", name="Online", exact=True).click()
+                expect(page.locator("#nextendo-login")).to_have_text("Sign in to Nextendo")
+                page.locator("#online-steam").click()
+                page.locator("#steam-invite-friends summary").click()
                 page.locator("#friend-filter").fill("literal-private-value")
                 page.get_by_label("Language", exact=True).select_option("pt-BR")
                 expect(page.locator("html")).to_have_attribute("lang", "pt-BR")
-                expect(page.locator("#mp-mii-text")).to_have_text("Crie seu Mii para abrir ou entrar em salas.")
+                expect(page.locator("#nextendo-login")).to_have_text("Entrar no Nextendo")
                 expect(page.locator("#friend-filter")).to_have_value("literal-private-value")
                 with page.expect_request(lambda req: req.url.endswith("/api/status") and
                                           req.headers.get("x-mk8-language") == "es"):
                     page.get_by_label("Idioma", exact=True).select_option("es")
                 expect(page.locator("html")).to_have_attribute("lang", "es")
-                expect(page.locator("#mp-mii-text")).to_have_text("Crea tu Mii para abrir salas o unirte a ellas.")
+                expect(page.locator("#nextendo-login")).to_have_text("Iniciar sesión en Nextendo")
                 expect(page.get_by_role("button", name="Crear sala", exact=True)).to_be_visible()
                 expect(page.locator("#friend-filter")).to_have_value("literal-private-value")
                 page.get_by_label("Idioma", exact=True).select_option("en")
@@ -100,8 +160,8 @@ class LanguageTests(unittest.TestCase):
                 expect(page.locator('#steam-navigation option[value="manual"]')).to_have_text('Navigate manually in game')
                 page.get_by_role("button", name="Install", exact=True).click()
                 expect(page.locator('#prepare-dlc-package')).to_have_attribute('placeholder', 'Leave empty to build without importing DLC')
-                expect(page.locator("#flow-step-2")).to_be_disabled()
-                expect(page.locator("#flow-guidance")).to_have_text("Install the tools to unlock game file selection.")
+                expect(page.locator("#flow-step-2")).to_have_count(0)
+                expect(page.locator("#flow-next")).to_have_text("Prepare game")
                 response = page.request.post(url + "/api/language", headers={"X-MK8-Token": token}, data=json.dumps({"language": "fr"}))
                 self.assertEqual(response.status, 400)
                 self.assertEqual(json.loads((folder / "language.json").read_text()), "en")
@@ -124,7 +184,8 @@ class LanguageTests(unittest.TestCase):
                 expect(vibration).to_be_enabled()
                 expect(page.locator("#settings-save")).to_be_disabled()
                 self.assertIn("controller_vibration = 0", (folder / "user-no-mii/mk8d.ini").read_text())
-                page.get_by_role("button", name="Multiplayer", exact=True).click()
+                page.get_by_role("button", name="Online", exact=True).click()
+                page.locator("#online-steam").click()
                 expect(page.get_by_role("heading", name="Your room", exact=True)).to_be_visible()
                 page.get_by_label("Language", exact=True).select_option("pt-BR")
                 page.reload()
@@ -199,6 +260,12 @@ class LanguageTests(unittest.TestCase):
                       "started_ms": None, "duration_s": 20},
         }
         config = {"exefs": "C:/fixture/exefs", "base_package": "", "update_package": "", "prod_keys": ""}
+        settings = json.loads((WEB.parent / "game-settings.json").read_text(encoding="utf-8"))
+        settings["values"] = {
+            field["key"]: field["default"]
+            for group in settings["groups"]
+            for field in group["fields"]
+        }
         language = "en"
 
         def route(request):
@@ -212,6 +279,8 @@ class LanguageTests(unittest.TestCase):
                     data = status
                 elif path == "/api/config":
                     data = config
+                elif path == "/api/settings":
+                    data = settings
                 elif path == "/api/game-folder":
                     data = {"config": config}
                 elif path == "/api/username":
@@ -228,9 +297,10 @@ class LanguageTests(unittest.TestCase):
                     # Same rewrite as apps/launcher/src/server.rs for the vendored FFL.js modules.
                     body = body.replace("from 'three'", "from '/vendor/three/three.module.js'")
                     request.fulfill(body=body, content_type=text[file.suffix] + "; charset=utf-8")
-                else:  # The Mii editor's FFL.js also loads binary assets such as its .wasm module.
-                    binary = {".wasm": "application/wasm", ".png": "image/png", ".svg": "image/svg+xml"}[file.suffix]
-                    request.fulfill(body=file.read_bytes(), content_type=binary)
+                else:
+                    binary = {".wasm": "application/wasm", ".png": "image/png",
+                              ".svg": "image/svg+xml", ".ttf": "font/ttf", ".webp": "image/webp"}
+                    request.fulfill(body=file.read_bytes(), content_type=binary[file.suffix])
 
         page.route("http://mk8.test/**", route)
         page.goto("http://mk8.test/")
@@ -292,7 +362,7 @@ class LanguageTests(unittest.TestCase):
         expect(rebuild).to_have_text("Update build")
         status.update(candidate=False, candidate_stale=False)
         page.evaluate("refresh()")
-        expect(rebuild).to_have_text("Start build")
+        expect(rebuild).to_have_text("Prepare game")
         self.assertEqual(errors, [])
 
     def test_uninstaller_uses_saved_language_and_requires_full_removal_confirmation(self):
@@ -352,6 +422,34 @@ class LanguageTests(unittest.TestCase):
             expect(page.locator("#language")).to_have_value(language)
         finally:
             page.close()
+
+    def test_installer_buttons_are_reachable_in_a_short_window(self):
+        page = self.browser.new_page(locale="en-US", viewport={"width": 640, "height": 440})
+        self.addCleanup(page.close)
+
+        def route(request):
+            path = request.request.url.removeprefix("http://mk8.test")
+            if path.startswith("/api/"):
+                request.fulfill(json={"ok": True, "data": {
+                    "version": "0.6.4", "app": r"C:\Apps\MK8-online", "data": r"D:\Games\MK8-online",
+                    "desktop": False, "update": False, "needed_gib": 30, "free_gib": 60,
+                }})
+                return
+            file = WEB / ("setup.html" if path == "/" else path[1:])
+            request.fulfill(path=file)
+
+        page.route("http://mk8.test/**", route)
+        page.goto("http://mk8.test/")
+        start = page.locator("#go-paths")
+        expect(start).not_to_be_in_viewport()
+        page.mouse.move(490, 300)
+        page.mouse.wheel(0, 900)
+        expect(start).to_be_in_viewport(timeout=2500)
+        start.click()
+        expect(page.locator("#paths h1")).to_be_in_viewport()
+        self.assertEqual(page.evaluate("window.scrollY"), 0)
+        page.mouse.wheel(0, 900)
+        expect(page.locator("#install")).to_be_in_viewport()
 
     def test_installer_refuses_data_folder_without_hard_links(self):
         page = self.browser.new_page(locale="en-US", viewport={"width": 880, "height": 620})

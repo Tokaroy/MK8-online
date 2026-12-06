@@ -18,7 +18,7 @@
         {
           "key": "aspect",
           "label": "Proporção da imagem",
-          "default": "unlocked",
+          "default": "original",
           "kind": "select",
           "options": [
             ["unlocked", "Esticar"],
@@ -158,6 +158,12 @@
           "label": "Silenciar em segundo plano",
           "default": "0",
           "kind": "bool"
+        },
+        {
+          "key": "course_music",
+          "label": "Música das pistas",
+          "default": "1",
+          "kind": "bool"
         }
       ]
     },
@@ -167,7 +173,7 @@
         {
           "key": "rumble_intensity",
           "label": "Intensidade da vibração",
-          "default": "100",
+          "default": "25",
           "kind": "percentage"
         },
         {
@@ -207,7 +213,7 @@
         {
           "key": "stick_deadzone",
           "label": "Zona morta dos analógicos (%)",
-          "default": "0",
+          "default": "10",
           "kind": "stick_deadzone"
         }
       ]
