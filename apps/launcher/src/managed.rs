@@ -470,6 +470,8 @@ mod tests {
             ] {
                 seed(root, f);
             }
+            // (folders made in the same ~15.6 ms system clock tick share a creation time)
+            std::thread::sleep(std::time::Duration::from_millis(50));
         }
         let backup = "local/python-backup-abcdef0123456789/pyvenv.cfg";
         seed(&current, backup);
@@ -539,6 +541,9 @@ mod tests {
             ] {
                 seed(root, f);
             }
+            // The cleanup treats only folders created before the current one as older versions; on some CI
+            // file systems two folders made back to back share a creation time.
+            std::thread::sleep(std::time::Duration::from_millis(50));
         }
         seed(&current, "local/python-backup-abcdef0123456789/pyvenv.cfg");
         seed(&old, "local/.launcher-operation.lock");
