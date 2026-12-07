@@ -16,15 +16,18 @@ CHOSEN_NEW = CHOSEN + '            mk8_resolution_chosen = true;  // MK8 (toolch
 FLAG = ('#include <stdbool.h>\n'
         'bool mk8_resolution_chosen;  // MK8 (toolchain/auto_resolution.py): mk8d.ini had a "resolution" line\n')
 DEVICE = '    LOG("[vk] using %s\\n", g_vk.props.deviceName);\n'
-DEVICE_NEW = DEVICE + '''    {  // MK8 (toolchain/auto_resolution.py): integrated GPUs start with dynamic resolution until one is chosen
-        extern bool mk8_resolution_chosen;
-        if (!mk8_resolution_chosen && g_settings.res_mode == RES_MATCH &&
+# Before the "[vk] using" line: vulkan_driver_log.py keeps its driver report right after that line. The settings
+# flag is a weak reference, so a test that compiles device.c without settings.c still links (and changes nothing).
+DEVICE_NEW = '''    {  // MK8 (toolchain/auto_resolution.py): integrated GPUs start with dynamic resolution until one is chosen
+        extern bool mk8_resolution_chosen __attribute__((weak));
+        bool chosen = &mk8_resolution_chosen ? mk8_resolution_chosen : true;
+        if (!chosen && g_settings.res_mode == RES_MATCH &&
             g_vk.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU) {
             g_settings.res_mode = RES_DYNAMIC;
             LOG("[mk8] integrated GPU, no resolution chosen yet: dynamic resolution (Video settings)\\n");
         }
     }
-'''
+''' + DEVICE
 
 
 def replace(text, old, new):

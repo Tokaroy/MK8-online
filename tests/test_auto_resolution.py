@@ -21,7 +21,9 @@ class AutoResolutionTests(unittest.TestCase):
         self.assertIn(auto_resolution.CHOSEN_NEW, settings)
         # only an integrated GPU, only while nothing was chosen, only from Match display
         self.assertIn(auto_resolution.DEVICE_NEW, device)
-        self.assertIn('!mk8_resolution_chosen && g_settings.res_mode == RES_MATCH &&', device)
+        self.assertIn('if (!chosen && g_settings.res_mode == RES_MATCH &&', device)
+        # before the "[vk] using" line, which vulkan_driver_log.py keeps followed by its driver report
+        self.assertLess(device.index('toolchain/auto_resolution.py'), device.index('LOG("[vk] using %s'))
         self.assertIn('g_vk.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU', device)
 
     def test_changed_boundaries_are_refused(self):

@@ -10,13 +10,14 @@ and finding which course stutters, how often and why needed LARECOMP_VK_PROF. Th
 """
 
 FRAME = '    if (prev_present > 0 && now - prev_present > max_gap) max_gap = now - prev_present;\n'
+# (weak references: a test that compiles device.c without perf_summary.c still links)
 FRAME_NEW = FRAME + ('    {  // MK8 (toolchain/perf_summary.py): the session and course frame time summary\n'
-                     '        extern void mk8_perf_frame(double gap_s, const char *level);\n'
+                     '        extern void mk8_perf_frame(double gap_s, const char *level) __attribute__((weak));\n'
                      '        extern const char *game_level_name(void);\n'
-                     '        mk8_perf_frame(prev_present > 0 ? now - prev_present : 0, game_level_name());\n'
+                     '        if (mk8_perf_frame) mk8_perf_frame(prev_present > 0 ? now - prev_present : 0, game_level_name());\n'
                      '    }\n')
 EXIT = 'static void quick_exit_handler(void) {\n'
-EXIT_NEW = EXIT + ('    { extern void mk8_perf_report(void); mk8_perf_report(); }  '
+EXIT_NEW = EXIT + ('    { extern void mk8_perf_report(void) __attribute__((weak)); if (mk8_perf_report) mk8_perf_report(); }  '
                    '// MK8 (toolchain/perf_summary.py): before the process ends\n')
 COUNTER = 'static _Atomic int stat_compiles;\n'
 COUNTER_NEW = COUNTER + 'extern _Atomic uint64_t mk8_perf_compiles;  // MK8 (toolchain/perf_summary.py)\n'
