@@ -44,7 +44,8 @@ const AUTO_GESTURES=['LookAround00_o','Scratch00_o','Wait01_o','Surprise02_o'];
 const FRAME_HEIGHT=10.56*1.27+8;
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let rig=null, mixer=null, clips=new Map(), action=null, headBone=null, autoStep=0, autoLeft=0;
-let motion=localStorage.getItem('mk8-mii-motion')||(calm?'Wait00_l':'auto');
+// (a private or locked-down WebView may refuse storage; the choice is then only kept for this session)
+let motion=(()=>{try{return localStorage.getItem('mk8-mii-motion');}catch{return null;}})()||(calm?'Wait00_l':'auto');
 const bodyScale=new THREE.Vector3(1,1,1), targetScale=new THREE.Vector3(1,1,1);
 function setupStage(){
   const renderer=new THREE.WebGLRenderer({canvas:el('mii-stage'),antialias:true,preserveDrawingBuffer:true});
@@ -130,7 +131,7 @@ function autoMotion(dt){
   play(name);autoLeft=gesture?clips.get(name).duration:Math.max(6,clips.get(name).duration*2);
 }
 function chooseMotion(value){
-  motion=value;localStorage.setItem('mk8-mii-motion',value);
+  motion=value;try{localStorage.setItem('mk8-mii-motion',value);}catch{/* optional preference */}
   autoLeft=0;autoStep=0;
   if(value!=='auto')play(value);
   if(stage&&!stage.running)tick();
