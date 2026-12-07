@@ -65,6 +65,7 @@ The 0.7.0 runtime remembers your Nextendo sign-in through your desktop's Secret 
 Opening the package on an immutable system (SteamOS, Bazzite, Fedora Atomic) with Distrobox, AppRun:
 
 - creates the `mk8-ubuntu` box from `docker.io/library/ubuntu:24.04` on the first open, after asking, with the launcher's libraries, the compilers and the Mesa Vulkan drivers (the same packages as the Ubuntu list above);
+- installs any package added in a later version during **Tools** (sudo needs no password in the box; on other Ubuntu systems Tools names the exact `sudo apt install` with only the missing packages);
 - runs the launcher inside it on every open, including from the menu and Steam (`MK8_DISTROBOX` picks another box name, `MK8_NO_DISTROBOX=1` turns this off);
 - adds two menu entries when the launcher is installed: **MK8-online** and **MK8-online — Play**, which starts Solo directly.
 

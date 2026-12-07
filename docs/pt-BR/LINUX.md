@@ -65,6 +65,7 @@ O runtime 0.7.0 lembra o login no Nextendo pelo chaveiro Secret Service do ambie
 Ao abrir o pacote num sistema imutável (SteamOS, Bazzite, Fedora Atomic) com Distrobox, o AppRun:
 
 - cria o contêiner `mk8-ubuntu` a partir de `docker.io/library/ubuntu:24.04` na primeira abertura, depois de perguntar, com as bibliotecas do launcher, os compiladores e os drivers Vulkan do Mesa (os mesmos pacotes da lista do Ubuntu acima);
+- instala em **Ferramentas** qualquer pacote acrescentado numa versão posterior (no contêiner o sudo não pede senha; em outros sistemas Ubuntu, Ferramentas mostra o `sudo apt install` exato, só com os pacotes que faltam);
 - executa o launcher dentro dele em toda abertura, inclusive pelo menu e pela Steam (`MK8_DISTROBOX` escolhe outro nome de contêiner; `MK8_NO_DISTROBOX=1` desliga isso);
 - cria duas entradas no menu quando o launcher é instalado: **MK8-online** e **MK8-online — Jogar**, que inicia o modo Solo direto.
 

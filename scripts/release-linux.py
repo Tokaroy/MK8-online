@@ -12,6 +12,7 @@ import tarfile
 import tempfile
 
 from downloads import fetch
+import linux_packages
 from package_guard import ForbiddenArtifact, audit_archive, audit_tree
 from recomplauncher import write as write_recomplauncher
 from release import DIST, ROOT, TARGET, TAURI, VERSION, sha256, workspace_version
@@ -119,16 +120,7 @@ case "$libraries" in
         ;;
 esac
 exec "$launcher" "$@"
-""".replace("@PACKAGES@", " ".join((
-    # The launcher (WebKitGTK, bsdtar), the Python 3.12 venv and the compilers and libraries that build the game
-    # (docs/en/LINUX.md "Ubuntu 24.04 packages"), plus the Mesa Vulkan drivers the box needs for the GPU.
-    "build-essential clang lld llvm cmake pkg-config python3.12-venv curl ca-certificates libarchive-tools zstd file",
-    "libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev libvulkan-dev",
-    "libshaderc-dev libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libx11-dev libxext-dev",
-    "libxfixes-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxtst-dev libwayland-dev libxkbcommon-dev",
-    "libasound2-dev libpulse-dev libpipewire-0.3-dev libdecor-0-dev libudev-dev fonts-dejavu-core",
-    "mesa-vulkan-drivers libsecret-1-0",
-)))
+""".replace("@PACKAGES@", " ".join(linux_packages.UBUNTU + linux_packages.BOX_EXTRA))
 
 DESKTOP = """[Desktop Entry]
 Type=Application

@@ -144,6 +144,37 @@ exit 0
             self.assertIn("Ubuntu 24.04 environment", shown)
 
 
+class LinuxPackagesTests(unittest.TestCase):
+    def test_tools_install_only_the_missing_packages_where_sudo_needs_no_password(self):
+        packages = SETUP.linux_packages
+        problems = iter(["Bibliotecas de desenvolvimento ausentes (pkg-config).", None])
+        install = Mock()
+        with (patch.object(SETUP, "dependency_problem", side_effect=lambda: next(problems)),
+              patch.multiple(packages, ubuntu_like=Mock(return_value=True),
+                             missing=Mock(return_value=["libdecor-0-dev"]),
+                             passwordless_sudo=Mock(return_value=True), install=install)):
+            SETUP.check_dependencies(install=True)
+        install.assert_called_once_with(["libdecor-0-dev"])
+        # Without passwordless sudo the error names the exact command with only the missing packages.
+        install = Mock()
+        with (patch.object(SETUP, "dependency_problem", return_value="Ferramentas Linux ausentes: clang"),
+              patch.multiple(packages, ubuntu_like=Mock(return_value=True),
+                             missing=Mock(return_value=["clang", "lld"]),
+                             passwordless_sudo=Mock(return_value=False), install=install)):
+            with self.assertRaises(ValueError) as raised:
+                SETUP.check_dependencies(install=True)
+        self.assertIn("sudo apt install clang lld", str(raised.exception))
+        install.assert_not_called()
+
+    def test_the_guides_list_is_the_package_list(self):
+        for guide in ("docs/en/LINUX.md", "docs/pt-BR/LINUX.md"):
+            text = (SCRIPTS.parent / guide).read_text(encoding="utf-8")
+            block = text[text.index("sudo apt install build-essential"):]
+            block = block[:block.index("```")].replace("\\\n", " ")
+            listed = block.split()[3:]
+            self.assertEqual(sorted(listed), sorted(SETUP.linux_packages.UBUNTU), guide)
+
+
 class LinuxSetupTests(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
