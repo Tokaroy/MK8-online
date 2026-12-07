@@ -3375,16 +3375,16 @@ mod tests {
         let error = app
             .handle(&Method::Post, "/api/dlc/toggle", r#"{"enabled":true}"#)
             .unwrap_err();
-        assert!(error.contains("Outra instância"), "{error}");
+        assert_eq!(error, mk8_build_manager::BUSY); // (#321: no "would block" text)
         let error = app
             .handle(&Method::Post, "/api/fonts", r#"{"enabled":false}"#)
             .unwrap_err();
-        assert!(error.contains("Outra instância"), "{error}");
+        assert_eq!(error, mk8_build_manager::BUSY); // (#321: no "would block" text)
         assert!(!root.join("font-library.json").exists());
         let error = app
             .handle(&Method::Post, "/api/settings", r#"{"volume":"0.5"}"#)
             .unwrap_err();
-        assert!(error.contains("Outra instância"), "{error}");
+        assert_eq!(error, mk8_build_manager::BUSY); // (#321: no "would block" text)
         assert!(!root.join("user-no-mii/mk8d.ini").exists());
         let error = app
             .handle(
@@ -3393,7 +3393,7 @@ mod tests {
                 r#"{"package":"fixture.nsp"}"#,
             )
             .unwrap_err();
-        assert!(error.contains("Outra instância"), "{error}");
+        assert_eq!(error, mk8_build_manager::BUSY); // (#321: no "would block" text)
         assert!(!root.join("dlc.json").exists());
         drop(guards);
         let pipeline = fs::OpenOptions::new()
