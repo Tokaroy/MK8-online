@@ -2,6 +2,27 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/performance.md)
 
+## Performance summary in game.log — 2026-12-07
+
+Most performance reports (#302, #222) arrived without numbers. `game.log` now carries, with no debug variable:
+- **One line per course**, written when the next one starts (it survives a later crash).
+- **One line for the session**, at exit.
+
+Real example (RX 580, two-course GP):
+
+```
+[mk8:perf] course Gu_FirstCircuit: 12555 frames, 59.7 fps average, 1% low 54 fps, 0.1% low 30 fps; over 33 ms 12, over 50 ms 8, over 100 ms 3 (1 with shader compiles, 2 at course entry); worst 559 ms; pauses over 2 s 0
+[mk8:perf] session: 18498 frames, 59.5 fps average, 1% low 54 fps, ...
+```
+
+How it works:
+- **Current course:** taken from the RomFS reads of `Course/<folder>/` (the upstream hook was empty in MK8). It now also appears in the `level` field of the `[vk] t=` lines.
+- **Shader compile:** a long frame is put down to one when a pipeline or program compiled since the previous frame.
+- **Course entry:** the first 5 seconds after the course changes.
+- **Pauses:** frames over 2 s (a minimized window, a long load) stay out of the averages.
+
+Files: `runtime/mk8/graphics/perf_summary.c` and `toolchain/perf_summary.py`.
+
 ## Parallel attachment views (`toolchain/view_batch.py`) — not ported (2026-12-06)
 
 `view_batch.py` creates each pass's image views in parallel. It was measured at 1.19 s on the first race frame (2,221 views at ~0.95 ms each, on Linux), and has been off since #104/#105. Measured on this RX 580 (Windows, `LARECOMP_VK_PROF=1`, time trial):

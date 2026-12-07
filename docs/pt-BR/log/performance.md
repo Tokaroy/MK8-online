@@ -2,6 +2,27 @@
 
 [Índice](README.md) · [English](../../en/log/performance.md)
 
+## Resumo de desempenho no game.log — 07/12/2026
+
+A maioria dos relatos de desempenho (#302, #222) chegava sem números. Agora o `game.log` traz, sem nenhuma variável de depuração:
+- **Uma linha por pista**, gravada quando a próxima começa (sobrevive a um crash posterior).
+- **Uma linha da sessão**, ao sair.
+
+Exemplo real (RX 580, GP de duas pistas):
+
+```
+[mk8:perf] course Gu_FirstCircuit: 12555 frames, 59.7 fps average, 1% low 54 fps, 0.1% low 30 fps; over 33 ms 12, over 50 ms 8, over 100 ms 3 (1 with shader compiles, 2 at course entry); worst 559 ms; pauses over 2 s 0
+[mk8:perf] session: 18498 frames, 59.5 fps average, 1% low 54 fps, ...
+```
+
+Como funciona:
+- **Pista atual:** vem das leituras de `Course/<pasta>/` na RomFS (o gancho do upstream estava vazio no MK8). Ela também passa a aparecer no campo `level` das linhas `[vk] t=`.
+- **Compilação de shader:** um quadro longo é atribuído a ela quando houve compilação de pipeline ou programa desde o quadro anterior.
+- **Entrada da pista:** são os 5 primeiros segundos depois que a pista muda.
+- **Pausas:** quadros acima de 2 s (janela minimizada, carregamento longo) ficam fora das médias.
+
+Arquivos: `runtime/mk8/graphics/perf_summary.c` e `toolchain/perf_summary.py`.
+
 ## Views de attachments em paralelo (`toolchain/view_batch.py`) — não portado (06/12/2026)
 
 O `view_batch.py` cria em paralelo as image views de cada pass. Ele foi medido em 1,19 s no primeiro quadro de corrida (2.221 views a ~0,95 ms cada, no Linux), e está desligado desde #104/#105. Medição nesta RX 580 (Windows, `LARECOMP_VK_PROF=1`, contra o relógio):
