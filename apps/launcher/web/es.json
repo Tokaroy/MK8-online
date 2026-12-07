@@ -606,6 +606,8 @@
   "Procurar": "Examinar",
   "Usar": "Usar",
   "Mii com corpo": "Mii con cuerpo",
+  "Sua placa de vídeo ({0}) oferece Vulkan {1}, e o jogo precisa de Vulkan 1.3. Atualize o driver pelo site do fabricante antes de preparar o jogo. Placas mais antigas, como GeForce GTX 600/700 e Radeon HD 7000/R7/R9 200 no Windows, não rodam o jogo.": "Tu tarjeta gráfica ({0}) ofrece Vulkan {1} y el juego necesita Vulkan 1.3. Actualiza el controlador desde el sitio del fabricante antes de preparar el juego. Las tarjetas más antiguas, como GeForce GTX 600/700 y Radeon HD 7000/R7/R9 200 en Windows, no pueden ejecutar el juego.",
+  "Nenhum driver Vulkan foi encontrado. Instale o driver da placa de vídeo pelo site da AMD, NVIDIA ou Intel antes de preparar o jogo.": "No se encontró ningún controlador Vulkan. Instala el controlador de la tarjeta gráfica desde AMD, NVIDIA o Intel antes de preparar el juego.",
   "Corpo inteiro": "Cuerpo completo",
   "Animação": "Animación",
   "Automática": "Automática",

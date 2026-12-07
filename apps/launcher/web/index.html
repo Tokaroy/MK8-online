@@ -215,6 +215,7 @@
               <div id="build-idle">
                 <p class="muted">A primeira build leva de 15 a 40 minutos, conforme o computador; as seguintes reaproveitam o que já foi feito. Dá para usar o PC normalmente enquanto isso.</p>
                 <p id="build-stale" class="stale" hidden></p>
+                <p id="gpu-requirement" class="stale" role="status" hidden></p>
               </div>
               <div id="build-live" class="live" hidden>
                 <div class="live-top">
@@ -439,6 +440,7 @@
         <!-- Jogar -->
         <section id="play" class="panel" hidden>
           <h1>Jogar</h1>
+          <p id="play-gpu-requirement" class="stale" role="status" hidden></p>
           <div id="play-top" class="play-top" data-art="loading">
             <div class="play-art-loading" aria-hidden="true">•••</div>
             <div id="play-banner" class="play-banner" aria-busy="true" aria-hidden="true">
