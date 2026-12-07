@@ -2,6 +2,30 @@
 
 [Índice](README.md) · [English](../../en/log/performance.md)
 
+## PCs mais fracos: câmera lenta, entrada de pista e resolução dinâmica — 07/12/2026
+
+**O tempo de jogo anda por quadro.** No Contra o Relógio forçado a cerca de 22 FPS (resolução interna 4x numa RX 580), o cronômetro marcou 0:13.79 no quadro 3.600, o mesmo valor a 60 FPS. Abaixo de 60 FPS o jogo roda em câmera lenta (30 FPS é metade da velocidade). Por isso as linhas `[mk8:perf]` agora mostram a velocidade do jogo.
+
+**O "preso em 30" (#302) não é o vsync nem o regulador de ritmo.** Na mesma execução:
+- não houve nenhuma linha `[pace]`;
+- os quadros ficaram espalhados entre 33 e 50 ms, sem ficar presos em 33.
+
+O limite é a própria GPU ou CPU. A alavanca é manter 60 FPS.
+
+**Entrada de pista (cache frio × quente, GP de uma pista, RX 580):**
+
+| | Cache frio | Cache quente |
+|---|---|---|
+| FPS médio | 59,4 | 59,7 |
+| Quadros acima de 100 ms | 5 | 2 |
+| Pior quadro | 682 ms | 340 ms |
+
+Os quadros longos caem todos nos primeiros 5 s da pista (sobrevoo de apresentação). No meio da corrida a compilação assíncrona de shaders e o prefetch seguram o ritmo, mesmo com 53 intervalos compilando.
+
+**Resolução dinâmica:**
+- **Mediana em vez de média** (`toolchain/dynres_median.py`). Sem tempo de GPU no Vulkan, ela decidia pela média de 30 quadros, e um quadro de carregamento a fazia oscilar: 8 trocas em 50 s numa GPU folgada. Cada troca realoca os render targets, o que é outro engasgo. Com a mediana, foram 0 trocas, com o mesmo FPS.
+- **Ponto de partida em GPUs integradas** (`toolchain/auto_resolution.py`). Enquanto o `mk8d.ini` não tem a linha `resolution`, a sessão começa em Dinâmica. O launcher grava só o que o jogador mudou, então essa linha indica uma escolha. O `game.log` registra a decisão. Ao salvar as configurações, o jogo grava a escolha, que passa a aparecer no launcher e no F1. Uma resolução escolhida pelo jogador, inclusive Match display, é mantida.
+
 ## Resumo de desempenho no game.log — 07/12/2026
 
 A maioria dos relatos de desempenho (#302, #222) chegava sem números. Agora o `game.log` traz, sem nenhuma variável de depuração:

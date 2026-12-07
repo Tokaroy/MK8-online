@@ -686,6 +686,10 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_anisotropy(runtime)
     from perf_summary import prepare as prepare_perf_summary
     prepare_perf_summary(runtime)
+    from auto_resolution import prepare as prepare_auto_resolution
+    prepare_auto_resolution(runtime)
+    from dynres_median import prepare as prepare_dynres_median
+    prepare_dynres_median(runtime)
     return runtime
 
 

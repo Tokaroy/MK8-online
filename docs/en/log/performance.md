@@ -2,6 +2,30 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/performance.md)
 
+## Weaker PCs: slow motion, course entry and dynamic resolution — 2026-12-07
+
+**Game time follows frames.** In a Time Trial forced to ~22 FPS (4x internal resolution on an RX 580), the race clock read 0:13.79 at frame 3600, the same as at 60 FPS. Below 60 FPS the game runs in slow motion (30 FPS is half speed). That is why the `[mk8:perf]` lines now show the game speed.
+
+**"Stuck at 30" (#302) is neither the vsync nor the pacer.** In the same run:
+- there was no `[pace]` line;
+- frames spread between 33 and 50 ms, not stuck at 33.
+
+The limit is the GPU or CPU itself. The lever is holding 60 FPS.
+
+**Course entry (cold vs warm cache, one-course GP, RX 580):**
+
+| | Cold cache | Warm cache |
+|---|---|---|
+| Average FPS | 59.4 | 59.7 |
+| Frames over 100 ms | 5 | 2 |
+| Worst frame | 682 ms | 340 ms |
+
+The long frames all fall in a course's first 5 s (the intro flyover). Mid-race, asynchronous shader compiles and the prefetch hold the pace, even with 53 compiling intervals.
+
+**Dynamic resolution:**
+- **Median instead of mean** (`toolchain/dynres_median.py`). Without GPU timing on Vulkan, it decided on the mean of 30 frames, and one loading frame made it oscillate: 8 changes in 50 s on a GPU with headroom. Each change reallocates the render targets, a hitch of its own. With the median there were 0 changes, at the same FPS.
+- **Starting point on integrated GPUs** (`toolchain/auto_resolution.py`). While `mk8d.ini` has no `resolution` line, the session starts with Dynamic. The launcher writes only what the player changed, so the line means a choice was made. `game.log` records the decision. When saving settings, the game writes the choice, which then shows in the launcher and in F1. A resolution the player chose, Match display included, is kept.
+
 ## Performance summary in game.log — 2026-12-07
 
 Most performance reports (#302, #222) arrived without numbers. `game.log` now carries, with no debug variable:
