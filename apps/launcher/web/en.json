@@ -914,6 +914,7 @@
   "Verificação Vulkan excedeu 20 segundos; jogo não iniciado. Confira drivers e bloqueios. Saves preservados.": "Vulkan check exceeded 20 seconds; game not started. Check drivers and blockers. Saves preserved.",
   "Preparação em andamento nesta pasta: {0}": "Preparation already running in this folder: {0}",
   "Outra instância está usando dados ou ferramentas. Feche o jogo ou aguarde a operação: {0}": "Another instance is using the data or tools. Close the game or wait for the operation: {0}",
+  "Os dados do jogo estão em uso. Feche o jogo, inclusive se ele foi aberto por outra janela do launcher, ou aguarde a operação em andamento e tente de novo.": "The game data is in use. Close the game, including one opened from another launcher window, or wait for the current operation and try again.",
   "Falha ao iniciar cancelamento: {0}": "Could not start cancellation: {0}",
   "Não foi possível cancelar a árvore de processos.": "Could not cancel the process tree.",
   "Não foi possível iniciar a operação: {0}": "Could not start the operation: {0}",

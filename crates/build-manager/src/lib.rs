@@ -206,10 +206,23 @@ fn acquire_resources(root: &Path, local: &Path, game: bool) -> Result<Vec<Resour
         } else {
             file.try_lock()
         };
-        result.map_err(|e| format!("Outra instância está usando dados ou ferramentas. Feche o jogo ou aguarde a operação: {e}"))?;
+        result.map_err(busy_message)?;
         guards.push(ResourceGuard(file));
     }
     Ok(guards)
+}
+
+/// (#321) A held lock is the common case: the game is still open, often started by another launcher window or
+/// left running after this one closed. The system's "would block" text only confused that; other errors keep it.
+const BUSY: &str = "Os dados do jogo estão em uso. Feche o jogo, inclusive se ele foi aberto por outra janela do launcher, ou aguarde a operação em andamento e tente de novo.";
+
+fn busy_message(error: fs::TryLockError) -> String {
+    match error {
+        fs::TryLockError::WouldBlock => BUSY.into(),
+        fs::TryLockError::Error(e) => {
+            format!("Outra instância está usando dados ou ferramentas. Feche o jogo ou aguarde a operação: {e}")
+        }
+    }
 }
 
 /// Start Linux operations in their own process group so cancellation includes tool children.
@@ -488,7 +501,11 @@ mod tests {
         std::fs::write(local.join("config.json"), b"preserve").unwrap();
         let guard = super::acquire_operation(&root, &local).unwrap();
         assert!(super::acquire_operation(&root, &base.join("other-data")).is_err());
-        assert!(super::acquire_operation(&base.join("other-app"), &local).is_err());
+        // (#321) a held lock says what to close, not the system's "would block" text
+        let busy = super::acquire_operation(&base.join("other-app"), &local)
+            .err()
+            .unwrap();
+        assert_eq!(busy, super::BUSY);
         assert_eq!(
             std::fs::read(local.join("config.json")).unwrap(),
             b"preserve"
