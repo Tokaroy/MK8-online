@@ -690,6 +690,8 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_auto_resolution(runtime)
     from dynres_median import prepare as prepare_dynres_median
     prepare_dynres_median(runtime)
+    from build_priority import prepare as prepare_build_priority
+    prepare_build_priority(runtime)
     return runtime
 
 

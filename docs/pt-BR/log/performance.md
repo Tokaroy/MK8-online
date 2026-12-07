@@ -2,6 +2,27 @@
 
 [Índice](README.md) · [English](../../en/log/performance.md)
 
+## CPUs com poucos núcleos: pool de compilação de shaders — 07/12/2026
+
+O pool que compila shaders e pipelines tinha `núcleos lógicos − 4` threads (no mínimo 4) em prioridade normal. Numa CPU de 4 threads, essas 4 disputavam os núcleos com as threads do jogo; um processo limitado a 4 núcleos de uma CPU maior chegava a receber 16.
+
+O `toolchain/build_priority.py` muda duas coisas:
+- **Tamanho:** conta os núcleos que o processo pode usar (afinidade). Com 8 ou menos, o pool fica com a metade (no mínimo 2).
+- **Prioridade:** nessas CPUs, as threads de compilação rodam abaixo do normal. Um desenho que precisa de um pipeline ainda na fila o compila ele mesmo, então nada fica sem compilar.
+
+`MK8_BUILD_PRIORITY=0` restaura o comportamento antigo.
+
+A/B com o jogo preso a 4 processadores lógicos, cache frio, GP de uma pista, duas execuções de cada lado:
+
+| | Antes | Depois |
+|---|---|---|
+| Quadros acima de 33 ms | 49 / 51 | 36 / 32 |
+| Quadros acima de 50 ms | 27 / 29 | 15 / 14 |
+| Quadros acima de 100 ms | 6 / 8 | 4 / 6 |
+| 0,1% mais lento | 14 / 12 FPS | 18 / 16 FPS |
+
+O FPS médio ficou igual (cerca de 58,5–59,1).
+
 ## PCs mais fracos: câmera lenta, entrada de pista e resolução dinâmica — 07/12/2026
 
 **O tempo de jogo anda por quadro.** No Contra o Relógio forçado a cerca de 22 FPS (resolução interna 4x numa RX 580), o cronômetro marcou 0:13.79 no quadro 3.600, o mesmo valor a 60 FPS. Abaixo de 60 FPS o jogo roda em câmera lenta (30 FPS é metade da velocidade). Por isso as linhas `[mk8:perf]` agora mostram a velocidade do jogo.

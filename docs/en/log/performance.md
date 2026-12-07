@@ -2,6 +2,27 @@
 
 [Index](README.md) · [Português](../../pt-BR/log/performance.md)
 
+## CPUs with few cores: the shader build pool — 2026-12-07
+
+The pool that builds shaders and pipelines had `logical cores − 4` threads (at least 4) at normal priority. On a 4-thread CPU those 4 competed with the game's threads for the cores; a process limited to 4 cores of a larger CPU even got 16.
+
+`toolchain/build_priority.py` changes two things:
+- **Size:** it counts the cores the process may use (affinity). With 8 or fewer, the pool gets half of them (at least 2).
+- **Priority:** on those CPUs, the build threads run below normal. A draw that needs a pipeline still queued builds it itself, so nothing is left unbuilt.
+
+`MK8_BUILD_PRIORITY=0` restores the previous behaviour.
+
+A/B with the game pinned to 4 logical CPUs, cold cache, one-course GP, two runs each:
+
+| | Before | After |
+|---|---|---|
+| Frames over 33 ms | 49 / 51 | 36 / 32 |
+| Frames over 50 ms | 27 / 29 | 15 / 14 |
+| Frames over 100 ms | 6 / 8 | 4 / 6 |
+| 0.1% low | 14 / 12 FPS | 18 / 16 FPS |
+
+Average FPS stayed the same (about 58.5–59.1).
+
 ## Weaker PCs: slow motion, course entry and dynamic resolution — 2026-12-07
 
 **Game time follows frames.** In a Time Trial forced to ~22 FPS (4x internal resolution on an RX 580), the race clock read 0:13.79 at frame 3600, the same as at 60 FPS. Below 60 FPS the game runs in slow motion (30 FPS is half speed). That is why the `[mk8:perf]` lines now show the game speed.
