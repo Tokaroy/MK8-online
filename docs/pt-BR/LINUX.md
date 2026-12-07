@@ -18,7 +18,7 @@ O AppImage inclui o launcher nativo para Linux, o importador e os fontes usados 
 ## Instalação
 
 1. **Ubuntu 24.04** — instale os [pacotes](#pacotes-do-ubuntu-2404) abaixo. Eles fornecem as bibliotecas da interface, o Python 3.12 e o compilador usado para preparar seu jogo. Mantenha instalado o driver Vulkan da sua GPU.
-2. **Steam Deck** — entre no modo desktop. Se tiver Distrobox e Podman em modo usuário, [crie um ambiente Ubuntu 24.04](#steam-deck-ubuntu-via-distrobox) e instale as dependências nele. Abra o AppImage nesse mesmo ambiente, agora e nas próximas vezes. Assim, as ferramentas ficam fora da partição de sistema do SteamOS. Use uma pasta gravável na sua área de usuário, com espaço para compilar o jogo. [Configuração do Distrobox](https://distrobox.it/compatibility/) · [Criação do ambiente](https://distrobox.it/usage/distrobox-create/)
+2. **Steam Deck** — no modo desktop, baixe o AppImage e abra-o (clique duplo; se não abrir, *Propriedades → Permissões → É executável*). O SteamOS não traz as bibliotecas do launcher, então o AppImage oferece criar um ambiente Ubuntu 24.04 ([Distrobox](#steam-deck-ubuntu-via-distrobox), incluído no SteamOS 3.5+) na sua pasta pessoal: aceite, e uma janela de terminal mostra a preparação (cerca de 2 GB, de 5 a 15 minutos, uma única vez). Depois o launcher abre dentro dele, agora e em todas as próximas vezes, sem alterar a partição de sistema.
 3. Baixe o AppImage **e** seu arquivo SHA-256 na mesma pasta e [inicie-o](#iniciar). O tar.gz da release também abre por `MK8-online/AppRun`.
 4. Em **Instalar → Arquivos do jogo**, selecione seus arquivos de jogo base, atualização 4.0.1 e chaves do console. O DLC é opcional. Escolha **Preparar jogo** para instalar as ferramentas que faltam e compilar o jogo, depois **Jogar agora**.
 
@@ -62,18 +62,15 @@ O runtime 0.7.0 lembra o login no Nextendo pelo chaveiro Secret Service do ambie
 
 ### Steam Deck: Ubuntu via Distrobox
 
-```sh
-distrobox create --name mk8-ubuntu --image docker.io/library/ubuntu:24.04
-distrobox enter mk8-ubuntu
-```
+Ao abrir o pacote num sistema imutável (SteamOS, Bazzite, Fedora Atomic) com Distrobox, o AppRun:
 
-Após preparar o jogo, um atalho da Steam pode executar um script que define `APP` com o caminho absoluto do AppImage executável e inicia o modo Solo diretamente:
+- cria o contêiner `mk8-ubuntu` a partir de `docker.io/library/ubuntu:24.04` na primeira abertura, depois de perguntar, com as bibliotecas do launcher, os compiladores e os drivers Vulkan do Mesa (os mesmos pacotes da lista do Ubuntu acima);
+- executa o launcher dentro dele em toda abertura, inclusive pelo menu e pela Steam (`MK8_DISTROBOX` escolhe outro nome de contêiner; `MK8_NO_DISTROBOX=1` desliga isso);
+- cria duas entradas no menu quando o launcher é instalado: **MK8-online** e **MK8-online — Jogar**, que inicia o modo Solo direto.
 
-```sh
-exec distrobox enter --name mk8-ubuntu -- "$APP" --appimage-extract-and-run --play
-```
+Para o modo de jogo, no modo desktop abra a Steam → *Adicionar um jogo → Adicionar um jogo não-Steam* e escolha **MK8-online — Jogar**. Não é preciso `launch.sh`: o atalho inicia o jogo no contêiner com `--play`, mantendo a identidade do atalho no modo de jogo ([#232](https://github.com/Vnnc1/MK8-online/issues/232), [#267](https://github.com/Vnnc1/MK8-online/pull/267)).
 
-Na v0.6.3, o relator conseguiu jogar assim no modo desktop. No modo de jogo, a Steam mostrou a tela de carregamento enquanto o jogo rodava em segundo plano. [Issue #232](https://github.com/Vnnc1/MK8-online/issues/232)
+Um contêiner criado à mão com as instruções antigas (`distrobox create --name mk8-ubuntu --image docker.io/library/ubuntu:24.04`) é usado como está.
 
 ### Iniciar
 
