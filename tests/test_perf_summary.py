@@ -72,6 +72,9 @@ class PerfSummaryTests(unittest.TestCase):
         # frame, read from the last histogram bucket (250 ms and over)
         self.assertIn('1% low 61 fps, 0.1% low 4 fps', first)
         self.assertTrue(second.startswith('[mk8:perf] course Gu_MarioCircuit: 600 frames, 30.'), second)
+        # MK8 steps its world once per frame: 30 FPS is the game at half speed
+        self.assertIn('fps average (game speed 50%)', second)
+        self.assertIn('fps average (game speed 9', first)
         self.assertTrue(session.startswith('[mk8:perf] session: 1603 frames'), session)
         average = float(re.search(r'([\d.]+) fps average', session).group(1))
         self.assertTrue(40 < average < 50, session)
