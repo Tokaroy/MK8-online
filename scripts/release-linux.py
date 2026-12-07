@@ -31,15 +31,32 @@ entry=$(readlink -f -- "$0")
 MK8_PACKAGE_ROOT=$(dirname -- "$entry")
 export MK8_PACKAGE_ROOT
 launcher="$MK8_PACKAGE_ROOT/usr/bin/Launcher"
+# Opened from a file manager there is no terminal to read: the reason also goes to a dialog when one is available
+# (kdialog on KDE and the Steam Deck desktop, zenity on GNOME, else a notification).
+explain() {
+    printf '%s\n' "$@" >&2
+    [ -t 2 ] || [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && return 0
+    text=$(printf '%s\n' "$@")
+    if command -v kdialog >/dev/null 2>&1; then kdialog --title MK8-online --error "$text" || true
+    elif command -v zenity >/dev/null 2>&1; then zenity --error --title=MK8-online --text="$text" || true
+    elif command -v notify-send >/dev/null 2>&1; then notify-send MK8-online "$text" || true
+    fi
+}
 if command -v ldd >/dev/null 2>&1; then
-    libraries=$(LC_ALL=C ldd "$launcher" 2>/dev/null || true)
+    libraries=$(LC_ALL=C ldd "$launcher" 2>&1 || true)
     case "$libraries" in
+        *GLIBC_*"not found"*)
+            explain \
+                'MK8-online needs glibc 2.39 or newer (Ubuntu 24.04, Debian 13, Fedora 40, current Arch or CachyOS).' \
+                'This system is older. Use a Distrobox with Ubuntu 24.04 and open the launcher inside it (docs/en/LINUX.md).'
+            exit 127
+            ;;
         *"libwebkit2gtk-4.1.so.0 => not found"*)
-            printf '%s\n' \
+            explain \
                 'MK8-online needs WebKitGTK 4.1 in the environment where it runs.' \
                 'Fedora: sudo dnf install webkit2gtk4.1 bsdtar' \
                 'Ubuntu/Debian: sudo apt install libwebkit2gtk-4.1-0 libarchive-tools' \
-                'SteamOS: install those Ubuntu packages inside your Distrobox, then launch from that same box.' >&2
+                'SteamOS: install those Ubuntu packages inside your Distrobox, then launch from that same box.'
             exit 127
             ;;
     esac

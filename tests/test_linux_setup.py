@@ -53,6 +53,36 @@ class LinuxPackageLaunchTests(unittest.TestCase):
             present = subprocess.run(args, env=env, capture_output=True, text=True, timeout=10, check=True)
             self.assertEqual(present.stdout.splitlines(), [str(root), "--data-dir", "existing data"])
 
+    def test_old_glibc_is_explained_in_a_dialog_when_opened_from_the_desktop(self):
+        # Ubuntu 22.04, Debian 12, Mint 21: the build needs glibc 2.39, and the loader alone only prints
+        # "version `GLIBC_2.39' not found" to a terminal the user does not see.
+        with tempfile.TemporaryDirectory(prefix="mk8 package ") as folder:
+            root = Path(folder)
+            entry, launcher = root / "AppRun", root / "usr/bin/Launcher"
+            launcher.parent.mkdir(parents=True)
+            launcher.write_text("#!/bin/sh\nexit 0\n")
+            loader = root / "ldd"
+            loader.write_text("#!/bin/sh\nprintf '%s\\n' \"$1: /lib/x86_64-linux-gnu/libc.so.6: version "
+                              "\\`GLIBC_2.39' not found (required by $1)\" >&2\nexit 1\n")
+            dialog = root / "kdialog"
+            dialog.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > "{root}/dialog.txt"\n')
+            metadata = json.dumps({"target_directory": str(root / "target")})
+            with patch.dict(sys.modules), patch.object(subprocess, "check_output", return_value=metadata):
+                entry.write_text(load_script("release-linux").APP_RUN)
+            for path in (entry, launcher, loader, dialog):
+                path.chmod(0o755)
+            env = dict(os.environ, PATH=f'{root}{os.pathsep}{os.environ["PATH"]}')
+            env.pop("WAYLAND_DISPLAY", None)
+            headless = subprocess.run([entry], env=dict(env, DISPLAY=""), capture_output=True, text=True, timeout=10)
+            self.assertEqual(headless.returncode, 127)
+            self.assertIn("glibc 2.39", headless.stderr)
+            self.assertFalse((root / "dialog.txt").exists())  # (no session: no dialog)
+            desktop = subprocess.run([entry], env=dict(env, DISPLAY=":0"), capture_output=True, text=True, timeout=10)
+            self.assertEqual(desktop.returncode, 127)
+            shown = (root / "dialog.txt").read_text()
+            self.assertIn("--error", shown)
+            self.assertIn("Distrobox with Ubuntu 24.04", shown)
+
 
 class LinuxSetupTests(unittest.TestCase):
     def setUp(self):

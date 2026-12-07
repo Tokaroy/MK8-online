@@ -9,6 +9,7 @@ The AppImage contains the native Linux launcher, the importer and the sources us
 | CPU / OS | 64-bit Intel or AMD, Linux amd64 |
 | GPU | Vulkan 1.3 driver |
 | Reference distro | Ubuntu 24.04 LTS amd64 (build environment) |
+| Minimum | glibc 2.39 and WebKitGTK 4.1: Ubuntu 24.04, Debian 13, Fedora 40, current Arch/CachyOS. Ubuntu 22.04, Debian 12 and Mint 21 need a Distrobox with Ubuntu 24.04; the AppImage explains this in a window instead of closing silently. |
 | Tested hardware | Intel Iris Xe (gameplay evidence from the port) |
 | Steam Deck | Desktop Mode, experimental, awaiting a race on physical hardware |
 
