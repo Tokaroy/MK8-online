@@ -175,7 +175,7 @@ pub fn acquire_game(root: &Path, local: &Path) -> Result<Vec<ResourceGuard>> {
         .open(local.join(".build.lock"))
         .map_err(|e| e.to_string())?;
     file.try_lock()
-        .map_err(|e| format!("Preparação em andamento nesta pasta: {e}"))?;
+        .map_err(|e| lock_message(e, "Preparação em andamento nesta pasta"))?;
     guards.push(ResourceGuard(file));
     Ok(guards)
 }
@@ -214,14 +214,21 @@ fn acquire_resources(root: &Path, local: &Path, game: bool) -> Result<Vec<Resour
 
 /// (#321) A held lock is the common case: the game is still open, often started by another launcher window or
 /// left running after this one closed. The system's "would block" text only confused that; other errors keep it.
-const BUSY: &str = "Os dados do jogo estão em uso. Feche o jogo, inclusive se ele foi aberto por outra janela do launcher, ou aguarde a operação em andamento e tente de novo.";
+pub const BUSY: &str = "Os dados do jogo estão em uso. Feche o jogo, inclusive se ele foi aberto por outra janela do launcher, ou aguarde a operação em andamento e tente de novo.";
 
 fn busy_message(error: fs::TryLockError) -> String {
+    lock_message(
+        error,
+        "Outra instância está usando dados ou ferramentas. Feche o jogo ou aguarde a operação",
+    )
+}
+
+/// A file lock that could not be taken, for the player: a held lock is BUSY (no "would block" text, #321);
+/// another error keeps its cause after `context`.
+pub fn lock_message(error: fs::TryLockError, context: &str) -> String {
     match error {
         fs::TryLockError::WouldBlock => BUSY.into(),
-        fs::TryLockError::Error(e) => {
-            format!("Outra instância está usando dados ou ferramentas. Feche o jogo ou aguarde a operação: {e}")
-        }
+        fs::TryLockError::Error(e) => format!("{context}: {e}"),
     }
 }
 
