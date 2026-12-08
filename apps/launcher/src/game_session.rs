@@ -25,6 +25,10 @@ pub struct Request {
     #[serde(default)]
     pub nextendo: bool,
     #[serde(default)]
+    pub nextendo_romfs_mods: bool,
+    #[serde(default)]
+    pub skip_romfs_mods: bool,
+    #[serde(default)]
     pub nextendo_session: Option<String>,
 }
 
@@ -207,6 +211,35 @@ pub fn run() -> Result<i32> {
         return Err("validate game mode: Nextendo não pode usar uma sala LAN/Steam.".into());
     }
     std::env::remove_var("MK8_NEXTENDO_CREDENTIAL");
+    std::env::remove_var("MK8_NEXTENDO_ROMFS_MODS");
+    if request.nextendo && request.nextendo_romfs_mods {
+        if !request.install.nextendo_romfs_mods_supported {
+            return Err("Atualize a build do jogo para usar mods no Nextendo.".into());
+        }
+        std::env::set_var("MK8_NEXTENDO_ROMFS_MODS", "1");
+    }
+    if request.skip_romfs_mods {
+        // The runtime supports an explicit RomFS folder in place of the managed mods.
+        let empty = request.local.join(".offline-no-romfs");
+        match std::fs::create_dir(&empty) {
+            Ok(()) => (),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => (),
+            Err(error) => return Err(error.to_string()),
+        }
+        let meta = empty
+            .symlink_metadata()
+            .map_err(|error| error.to_string())?;
+        if !meta.is_dir()
+            || crate::romfs_mods::is_link(&meta)
+            || std::fs::read_dir(&empty)
+                .map_err(|error| error.to_string())?
+                .next()
+                .is_some()
+        {
+            return Err("Pasta vazia de recuperação de mods inválida.".into());
+        }
+        std::env::set_var("RECOMP_MOD_DIR", empty);
+    }
     let mut game = if request.nextendo {
         if let Some(name) = request.nextendo_session.as_ref() {
             std::env::set_var("MK8_NEXTENDO_SESSION", name);
@@ -367,6 +400,16 @@ pub fn nextendo_refusal_code(log: &str) -> Option<&str> {
     .then_some(code)
 }
 
+pub fn nextendo_startup_timeout(log: &str) -> bool {
+    log.lines()
+        .any(|line| line == "OAuth accepted; NEX token unavailable.")
+        && log.lines().any(|line| {
+            line.strip_prefix("[nextendo] refresh: no answer (")
+                .is_some_and(|reason| reason.contains("timed out") || reason.contains("timeout"))
+                || line == "[nextendo] game token: no answer 0"
+        })
+}
+
 pub fn nextendo_message(reason: &str, language: &str) -> String {
     let pick = |pt, en, es| crate::language::pick(language, pt, en, es);
     match reason {
@@ -404,6 +447,64 @@ pub fn nextendo_message(reason: &str, language: &str) -> String {
     }.to_owned()
 }
 
+/// (#326, #126) The renderer needs Vulkan 1.3 (dynamic rendering, maintenance4) and has no path for older
+/// GPUs. The runtime only says "no Vulkan 1.3 device"; this names the GPUs it saw (`[vk] gpu N: name (api
+/// x.y.z)`) and what the player can do, so the exit code alone does not send them hunting for "fixes".
+fn vulkan_requirement(log: &str, fatal: &str, language: &str) -> Option<String> {
+    let pick = |pt, en, es| crate::language::pick(language, pt, en, es);
+    let no_driver = fatal.starts_with("vkCreateInstance:") || fatal == "no Vulkan device";
+    if !no_driver && fatal != "no Vulkan 1.3 device" {
+        return None;
+    }
+    let gpus: Vec<String> = log
+        .lines()
+        .filter_map(|line| {
+            let (_, rest) = line.strip_prefix("[vk] gpu ")?.split_once(": ")?;
+            let (name, api) = rest.rsplit_once(" (api ")?;
+            let version: Vec<&str> = api.trim_end_matches(')').split('.').take(2).collect();
+            Some(format!("{} (Vulkan {})", name.trim(), version.join(".")))
+        })
+        .take(4)
+        .collect();
+    let found = if gpus.is_empty() {
+        String::new()
+    } else {
+        format!(
+            " {} {}.",
+            pick("Encontradas:", "Found:", "Encontradas:"),
+            gpus.join(", ")
+        )
+    };
+    if no_driver {
+        return Some(format!(
+            "{}{found} {}",
+            pick(
+                "Nenhum driver Vulkan foi encontrado.",
+                "No Vulkan driver was found.",
+                "No se encontró ningún controlador Vulkan.",
+            ),
+            pick(
+                "Instale o driver da sua placa de vídeo pelo site da AMD, NVIDIA ou Intel (o driver genérico do Windows não traz Vulkan).",
+                "Install your graphics driver from AMD, NVIDIA or Intel (Windows' generic driver has no Vulkan).",
+                "Instala el controlador de tu tarjeta gráfica desde AMD, NVIDIA o Intel (el controlador genérico de Windows no incluye Vulkan).",
+            )
+        ));
+    }
+    Some(format!(
+        "{}{found} {}",
+        pick(
+            "O jogo precisa de uma placa de vídeo com Vulkan 1.3.",
+            "The game needs a graphics card with Vulkan 1.3.",
+            "El juego necesita una tarjeta gráfica con Vulkan 1.3.",
+        ),
+        pick(
+            "Atualize o driver da placa de vídeo pelo site do fabricante. Placas mais antigas, como GeForce GTX 600/700 e Radeon HD 7000/R7/R9 200 no Windows, não oferecem Vulkan 1.3 e não rodam o jogo; nas Radeon, o Linux (driver RADV do Mesa) pode oferecer.",
+            "Update the graphics driver from the manufacturer's site. Older cards, such as GeForce GTX 600/700 and Radeon HD 7000/R7/R9 200 on Windows, do not offer Vulkan 1.3 and cannot run the game; for Radeon cards, Linux (Mesa's RADV driver) may offer it.",
+            "Actualiza el controlador de la tarjeta gráfica desde el sitio del fabricante. Las tarjetas más antiguas, como GeForce GTX 600/700 y Radeon HD 7000/R7/R9 200 en Windows, no ofrecen Vulkan 1.3 y no pueden ejecutar el juego; en las Radeon, Linux (controlador RADV de Mesa) puede ofrecerlo.",
+        )
+    ))
+}
+
 pub fn exit_reason(log: &str, code: Option<i32>, language: &str) -> Option<String> {
     let pick = |pt, en, es| crate::language::pick(language, pt, en, es);
     if let Some(fatal) = log.lines().rev().find_map(|line| {
@@ -411,6 +512,9 @@ pub fn exit_reason(log: &str, code: Option<i32>, language: &str) -> Option<Strin
             .map(str::trim)
             .filter(|s| !s.is_empty())
     }) {
+        if let Some(reason) = vulkan_requirement(log, fatal, language) {
+            return Some(reason);
+        }
         return Some(fatal.chars().take(400).collect());
     }
     if let Some(library) = log.lines().rev().find_map(|line| {
@@ -434,6 +538,15 @@ pub fn exit_reason(log: &str, code: Option<i32>, language: &str) -> Option<Strin
                 "Abre el launcher en el entorno donde compilaste el juego o usa Actualizar compilación en el entorno donde quieres jugar.",
             )
         ));
+    }
+    if nextendo_startup_timeout(log)
+        && log.contains("[nextendo] game token: not requested (the sign-in refresh failed)")
+    {
+        return Some(pick(
+            "O Nextendo não respondeu a tempo ao renovar a sessão salva. Tente novamente ou inicie offline.",
+            "Nextendo did not respond in time to refresh the saved sign-in. Try again or start offline.",
+            "Nextendo no respondió a tiempo para renovar la sesión guardada. Inténtalo de nuevo o inicia sin conexión.",
+        ).to_owned());
     }
     // (runtime/mk8/net/nextendo_probe.c: signed in, but Nextendo gave no game token in time, #125)
     if log.contains("OAuth accepted; NEX token unavailable.") {
@@ -473,7 +586,7 @@ pub fn exit_reason(log: &str, code: Option<i32>, language: &str) -> Option<Strin
 
 #[cfg(test)]
 mod tests {
-    use super::{exit_reason, nextendo_message, nextendo_refusal_code};
+    use super::{exit_reason, nextendo_message, nextendo_refusal_code, nextendo_startup_timeout};
 
     #[cfg(target_os = "linux")]
     #[test]
@@ -511,6 +624,29 @@ mod tests {
     }
 
     #[test]
+    fn detects_startup_timeouts_before_or_during_the_game_token_request() {
+        let ended = "OAuth accepted; NEX token unavailable.\n";
+        let refresh = "[nextendo] refresh: no answer (read timed out)";
+        let log = format!(
+            "{refresh}\n[nextendo] game token: not requested (the sign-in refresh failed)\n{ended}"
+        );
+        assert!(nextendo_startup_timeout(&log));
+        assert!(exit_reason(&log, Some(2), "en")
+            .unwrap()
+            .contains("refresh the saved sign-in"));
+        assert!(nextendo_startup_timeout(&format!(
+            "[nextendo] game token: no answer 0\n{ended}"
+        )));
+        assert!(!nextendo_startup_timeout(refresh));
+        assert!(!nextendo_startup_timeout(&format!(
+            "[nextendo] refresh: server answered 401 (session ended)\n{ended}"
+        )));
+        assert!(!nextendo_startup_timeout(&format!(
+            "[nextendo] game token: server answered 403\n{ended}"
+        )));
+    }
+
+    #[test]
     fn reports_the_last_fatal_or_windows_loader_status_without_guessing() {
         let refusal = "[nextendo] online status: refused: discord_unlinked\n";
         let log = format!(
@@ -543,6 +679,34 @@ mod tests {
             None
         );
         assert_eq!(exit_reason("[vk] loader initialized", Some(1), "en"), None);
+    }
+
+    #[test]
+    fn explains_the_vulkan_requirement_with_the_gpus_found() {
+        // #326: 0xc0000409 after the runtime's FATAL on an old card.
+        let log = "[vk] gpu 0: AMD Radeon HD 7700 Series (api 1.2.178)\n\
+                   [vk] gpu 1: Microsoft Basic Render Driver (api 1.0.2)\nFATAL: no Vulkan 1.3 device\n";
+        let crash = Some(0xc0000409u32 as i32);
+        let es = exit_reason(log, crash, "es").unwrap();
+        assert!(
+            es.contains("Vulkan 1.3") && es.contains("AMD Radeon HD 7700 Series (Vulkan 1.2)"),
+            "{es}"
+        );
+        assert!(es.contains("Actualiza el controlador"));
+        let pt = exit_reason(log, crash, "pt-BR").unwrap();
+        assert!(
+            pt.contains("Atualize o driver") && pt.contains("Encontradas:"),
+            "{pt}"
+        );
+        let none = "FATAL: vkCreateInstance: -9 (is a Vulkan 1.3 driver installed?)\n";
+        assert!(exit_reason(none, crash, "en")
+            .unwrap()
+            .starts_with("No Vulkan driver was found."));
+        // Other fatal lines are still shown as they are.
+        assert_eq!(
+            exit_reason("FATAL: no graphics+present queue\n", crash, "en").unwrap(),
+            "no graphics+present queue"
+        );
     }
 
     #[test]

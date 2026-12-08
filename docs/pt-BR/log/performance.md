@@ -2,6 +2,121 @@
 
 [Índice](README.md) · [English](../../en/log/performance.md)
 
+## CPUs com poucos núcleos: pool de compilação de shaders — 07/12/2026
+
+O pool que compila shaders e pipelines tinha `núcleos lógicos − 4` threads (no mínimo 4) em prioridade normal. Numa CPU de 4 threads, essas 4 disputavam os núcleos com as threads do jogo; um processo limitado a 4 núcleos de uma CPU maior chegava a receber 16.
+
+O `toolchain/build_priority.py` muda duas coisas:
+- **Tamanho:** conta os núcleos que o processo pode usar (afinidade). Com 8 ou menos, o pool fica com a metade (no mínimo 2).
+- **Prioridade:** nessas CPUs, as threads de compilação rodam abaixo do normal. Um desenho que precisa de um pipeline ainda na fila o compila ele mesmo, então nada fica sem compilar.
+
+`MK8_BUILD_PRIORITY=0` restaura o comportamento antigo.
+
+A/B com o jogo preso a 4 processadores lógicos, cache frio, GP de uma pista, duas execuções de cada lado:
+
+| | Antes | Depois |
+|---|---|---|
+| Quadros acima de 33 ms | 49 / 51 | 36 / 32 |
+| Quadros acima de 50 ms | 27 / 29 | 15 / 14 |
+| Quadros acima de 100 ms | 6 / 8 | 4 / 6 |
+| 0,1% mais lento | 14 / 12 FPS | 18 / 16 FPS |
+
+O FPS médio ficou igual (cerca de 58,5–59,1).
+
+## PCs mais fracos: câmera lenta, entrada de pista e resolução dinâmica — 07/12/2026
+
+**O tempo de jogo anda por quadro.** No Contra o Relógio forçado a cerca de 22 FPS (resolução interna 4x numa RX 580), o cronômetro marcou 0:13.79 no quadro 3.600, o mesmo valor a 60 FPS. Abaixo de 60 FPS o jogo roda em câmera lenta (30 FPS é metade da velocidade). Por isso as linhas `[mk8:perf]` agora mostram a velocidade do jogo.
+
+**O "preso em 30" (#302) não é o vsync nem o regulador de ritmo.** Na mesma execução:
+- não houve nenhuma linha `[pace]`;
+- os quadros ficaram espalhados entre 33 e 50 ms, sem ficar presos em 33.
+
+O limite é a própria GPU ou CPU. A alavanca é manter 60 FPS.
+
+**Entrada de pista (cache frio × quente, GP de uma pista, RX 580):**
+
+| | Cache frio | Cache quente |
+|---|---|---|
+| FPS médio | 59,4 | 59,7 |
+| Quadros acima de 100 ms | 5 | 2 |
+| Pior quadro | 682 ms | 340 ms |
+
+Os quadros longos caem todos nos primeiros 5 s da pista (sobrevoo de apresentação). No meio da corrida a compilação assíncrona de shaders e o prefetch seguram o ritmo, mesmo com 53 intervalos compilando.
+
+**Resolução dinâmica:**
+- **Mediana em vez de média** (`toolchain/dynres_median.py`). Sem tempo de GPU no Vulkan, ela decidia pela média de 30 quadros, e um quadro de carregamento a fazia oscilar: 8 trocas em 50 s numa GPU folgada. Cada troca realoca os render targets, o que é outro engasgo. Com a mediana, foram 0 trocas, com o mesmo FPS.
+- **Ponto de partida em GPUs integradas** (`toolchain/auto_resolution.py`). Enquanto o `mk8d.ini` não tem a linha `resolution`, a sessão começa em Dinâmica. O launcher grava só o que o jogador mudou, então essa linha indica uma escolha. O `game.log` registra a decisão. Ao salvar as configurações, o jogo grava a escolha, que passa a aparecer no launcher e no F1. Uma resolução escolhida pelo jogador, inclusive Match display, é mantida.
+
+## Resumo de desempenho no game.log — 07/12/2026
+
+A maioria dos relatos de desempenho (#302, #222) chegava sem números. Agora o `game.log` traz, sem nenhuma variável de depuração:
+- **Uma linha por pista**, gravada quando a próxima começa (sobrevive a um crash posterior).
+- **Uma linha da sessão**, ao sair.
+
+Exemplo real (RX 580, GP de duas pistas):
+
+```
+[mk8:perf] course Gu_FirstCircuit: 12555 frames, 59.7 fps average, 1% low 54 fps, 0.1% low 30 fps; over 33 ms 12, over 50 ms 8, over 100 ms 3 (1 with shader compiles, 2 at course entry); worst 559 ms; pauses over 2 s 0
+[mk8:perf] session: 18498 frames, 59.5 fps average, 1% low 54 fps, ...
+```
+
+Como funciona:
+- **Pista atual:** vem das leituras de `Course/<pasta>/` na RomFS (o gancho do upstream estava vazio no MK8). Ela também passa a aparecer no campo `level` das linhas `[vk] t=`.
+- **Compilação de shader:** um quadro longo é atribuído a ela quando houve compilação de pipeline ou programa desde o quadro anterior.
+- **Entrada da pista:** são os 5 primeiros segundos depois que a pista muda.
+- **Pausas:** quadros acima de 2 s (janela minimizada, carregamento longo) ficam fora das médias.
+
+Arquivos: `runtime/mk8/graphics/perf_summary.c` e `toolchain/perf_summary.py`.
+
+## Views de attachments em paralelo (`toolchain/view_batch.py`) — não portado (06/12/2026)
+
+O `view_batch.py` cria em paralelo as image views de cada pass. Ele foi medido em 1,19 s no primeiro quadro de corrida (2.221 views a ~0,95 ms cada, no Linux), e está desligado desde #104/#105. Medição nesta RX 580 (Windows, `LARECOMP_VK_PROF=1`, contra o relógio):
+- 2.041 views criadas na entrada da pista;
+- o quadro mais longo levou 295 ms: 130 ms de execução, que contém todas as views, mais 126 ms de prefetch;
+- portanto, menos de 0,064 ms por view.
+
+O ganho aqui seria de poucas dezenas de ms, com o risco de threads de trabalho criando as cópias R32 da sombra (#105). Não foi portado. O custo alto por view parece específico do driver onde foi medido. Se um relatório de entrada de pista mostrar "views created" alto com `cpu exec` alto, reabra esta decisão.
+
+## Memória do processo crescendo por pista (#206) — 05–06/12/2026
+
+**Medição (RX 580, runtime 0.7.1, GP de 4 corridas, `MK8_TRACE_VRAM=1`).** A memória privada vai de 4,4 para 6,5–6,7 GB e o working set de 2,4 para 3,6 GB. O crescimento acontece em degraus na carga de cada pista nova e fica estável durante a corrida. O rastreio agora divide a memória comprometida por dono:
+- **Janela do jogo** (`GUEST_LO..GUEST_HI`): fixa em 3.164 MB do início ao fim.
+- **Fora dela:** 457 → 3.128 MB.
+- **Heap padrão do processo** (o `malloc` do runtime): 356 → 974 MB só na carga da 2ª pista. Os outros heaps, de driver e bibliotecas, ficam em cerca de 1 MB. A memória do sistema gerenciada pela VMA quase não muda (32 MB).
+- **Histograma do heap padrão:** o salto está em blocos de 64 KB a 1 MB, que passam de 1.197 (206 MB) para 2.621 (700 MB), com tamanhos variados (muitos perto de 320 KB). Não é uma estrutura de tamanho fixo.
+
+**Hipóteses descartadas por medição (nada disso foi mantido no código):**
+- **Pipelines gráficos:** acompanham a memória (660 → 1.675, r=0,93). Liberar os ociosos por 120 s manteve só 560–1.000 vivos, mas a memória privada terminou igual (6,45 GB). O driver não devolve essa memória.
+- **Código-fonte GLSL dos programas:** só 14 MB para 578 programas.
+- **Listas de comandos gravadas:** aposentar as listas dos memory pools finalizados (5.527 listas em 49 pools) não mudou o heap padrão (993 MB contra 974).
+
+**Causa encontrada (06/12/2026).** Uma build de diagnóstico (`MK8_MALLOC_SITES=1` na preparação do runtime, `runtime/mk8/support/malloc_sites.c`) registra o `malloc` do runtime por arquivo e linha. Quase tudo vem de uma linha só: a cópia de cada lista de comandos em `nvnCommandBufferEndRecording` (`cmdbuf.c:300`). Ela ocupa 57–79 MB durante a 1ª pista e 555–597 MB depois da carga da 2ª. O número de blocos fica em ~25 mil (cerca de 20 mil no cemitério), mas as listas da 2ª pista são muito maiores. O cemitério guarda as listas aposentadas por **contagem** (`GRAVE_DELAY` = 20.000 listas, uns 3 s de jogo), não por bytes. Então a memória acompanha o volume de comandos por quadro da pista.
+
+**Tentativa insegura, desfeita:** liberar a lista aposentada assim que a tradução assíncrona passa do ticket da aposentadoria (margem de 256 listas) derrubou o jogo com `0xc0000005` aos 46 s. Listas aposentadas ainda são chamadas (`CMD_CALL`) por outras listas pelo ponteiro da cópia antiga depois de aposentadas. O atraso de 20.000 listas encobre esse uso, que também significa que a chamada lê conteúdo velho.
+
+**Correção (06/12/2026, `toolchain/list_graveyard.py`).** Primeiro medi as releituras. Toda leitura de uma lista no cemitério passou a ser registrada: tradução, varredura de prefetch, `CopyCommands` e varredura de fences. Num GP de 4 corridas houve 689.900 releituras, entre 0 e 1.325 listas depois da aposentadoria. 98% vieram antes de 256 listas e nenhuma passou de 4.000.
+
+O cemitério agora libera uma lista quando duas condições valem:
+- passaram 5.000 listas desde a aposentadoria ou desde a última leitura;
+- com tradução assíncrona, o tradutor já terminou o item mais novo que estava na fila quando a lista foi aposentada.
+
+Uma lista lida de novo depois de 5.000 listas (aposentada pela estimativa, mas ainda em uso) volta para o fim da fila em vez de ser liberada.
+
+Medição no mesmo GP de 4 corridas, na RX 580:
+
+| | Antes | Depois |
+|---|---|---|
+| Heap padrão no fim | 1.213 MB | 631 MB |
+| Memória fora da janela do jogo | 2.749 MB | 2.126 MB |
+| Memória privada do processo | 6.207 MB | 5.338 MB |
+| Listas aposentadas guardadas | ~17–20 mil | ~6 mil |
+
+A corrida segue a 60 FPS, no mesmo ritmo (quadro 46.000 aos ~790 s nos dois), sem crash e com imagem correta. O restante do crescimento por pista é do driver (pipelines) e não muda com isso.
+
+**Cuidado ao medir soluços com `MK8_TRACE_VRAM=1`.** O próprio rastreio causa um quadro longo a cada 10 s, de 110 a 190 ms, quando percorre a memória do processo (VirtualQuery). A cada 30 s o pico chega a 280–350 ms, porque o HeapWalk trava o heap. Os picos crescem com o número de regiões, e a cadência exata (t=38,6, 48,7, 58,7…) denuncia a origem. Para medir soluços de verdade, rode sem o rastreio ou com `LARECOMP_VK_PROF=1`. Num GP de 4 corridas sem rastreio (06/12, RX 580), a média foi de 59,67 FPS, com 13 quadros acima de 100 ms em 13 min, contra 82 com o rastreio. Desses 13, onze ficam no carregamento das pistas, com compilação de shaders. Os outros dois caem exatamente nos quadros em que `scripts/test-race.py` salva a captura (`--shots`, leitura da GPU e PNG). Não sobrou nenhum soluço de corrida que não viesse do teste.
+
+**Investigação (histórico):** medir a maior idade, em listas, com que uma lista aposentada ainda é executada ou chamada, para encurtar o atraso com margem comprovada ou limitá-lo por bytes. Outra opção é fazer a chamada resolver para a lista mais nova gravada no mesmo endereço guest, como no console. A primeira pergunta original era: identificar o ponto de chamada dessas alocações. Uma build de diagnóstico pode registrar o `malloc` do runtime por arquivo e linha numa tabela lateral, ou o VMMap/WPR pode ser usado com permissão do mantenedor. Linhas novas do rastreio: `host` (programas, código-fonte, pipelines, privada), `committed` (janela do jogo, fora dela, heaps) e `default heap blocks`/`common 64K-1M sizes` a cada 30 s.
+
 ## Envio de texturas no início da pista (28 de novembro de 2026)
 
 A build combinada para Windows registrou um quadro de 532 ms no início de Berlin Byways, na Moon Cup. Em um teste separado de Grand Prix automatizado a 50 cc, reorganizar as texturas do jogo para enviá-las ao Vulkan consumiu 26–27 ms do quadro mais lento, mesmo com o cache de shaders aquecido. Copiar juntos os quatro setores de 16 bytes de cada linha completa de 64 bytes reduziu esse trabalho para 10–11 ms. As linhas parciais usam o laço de cópia original.
@@ -293,3 +408,7 @@ Achados, em ordem de investigação:
 
 Próxima validação: instrumentar criação/finalização e referências por pool (descritores, histórico, comandos e dono guest), bytes de imagens e descarte pendente, junto dos frametimes e tempos de shaders/prefetch/SyncWait. Repetir a mesma copa pelo menos três vezes no mesmo processo, registrando entrada/saída de pista e menu; usar o mesmo cache inicial nas comparações. Separar primeira visita de repetição, capturas de janelas cronometradas e memória ativa de reservada/dedicada/compartilhada. Priorizar a correção de ownership dos pools antes de qualquer expulsão por idade. Validar finalização com trabalho ainda na fila, múltiplos aliases, reset e mais de 64 ciclos de pool. Não há correção de performance validada nem nova qualificação de gameplay nesta auditoria.
 
+
+### Compiladores em paralelo no Linux (Steam Deck)
+
+`native.default_workers` usava no Linux metade das threads (até 8): 4 compiladores num Steam Deck (4 núcleos, 8 threads), enquanto o Windows usa todas as threads menos duas, limitadas pela memória livre (320 MiB por compilador, 1 GiB reservado). O Linux agora segue a mesma regra, com o `MemAvailable` de `/proc/meminfo`: 6 compiladores no Deck com ~11 GB livres; sem `/proc/meminfo`, a metade de antes. `MK8_NATIVE_JOBS` continua forçando. O ganho de tempo ainda não foi medido num Deck.
