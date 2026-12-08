@@ -210,7 +210,9 @@ impl App {
     ) -> Self {
         let tools = setup::tool_checks(&root);
         let gpu_check = Arc::new(OnceLock::new());
-        {
+        // (not in unit tests: the probe's fork would briefly hold copies of the tests' lock files on Linux, and
+        // every App of the suite would start one)
+        if !cfg!(test) {
             let (gpu_check, local) = (gpu_check.clone(), local.clone());
             std::thread::spawn(move || {
                 let _ = gpu_check.set(crate::graphics::requirement(&local));
