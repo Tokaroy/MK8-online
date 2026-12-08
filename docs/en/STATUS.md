@@ -1,17 +1,31 @@
 # Project status
 
-**English** · [Português](../pt-BR/STATUS.md) · Updated 2026-12-04 · Public release 0.6.5 · [0.7.0 release candidate](../releases/0.7.0.md)
+**English** · [Português](../pt-BR/STATUS.md) · Updated 2026-12-07 · Public release 0.7.1 · [0.7.1 release notes](../releases/0.7.1.md)
+
+0.7.1 is the current public release. It brings the animated Mii preview with the game's own animations, recovery from a damaged `config.json` or Mii profile, clear messages for failed preparations, locks and GPUs without Vulkan 1.3 (#312, #321, #326), less memory over long sessions (#206), anisotropic filtering (#311), steadier dynamic resolution and shader compilation on weaker PCs, two controllers with Steam Input (#278), the Nextendo 2618-0006 error on Windows, RomFS mods and CTGP Deluxe fixes. On Linux and the Steam Deck, the package prepares an Ubuntu 24.04 Distrobox by itself and adds a **MK8-online — Play** entry for Steam; this flow is new and still in testing, not yet confirmed on a physical Steam Deck. The game remains experimental and is not 100% finished. [Full notes](../releases/0.7.1.md)
+
+The main F1 menu has a **Quit** row with confirmation for restarting, returning to the start screen, and quitting to desktop. [Menu details](log/launcher-install.md)
 
 This page is the current summary. Dated investigations, measurements and per-issue evidence are kept in the [technical log](log/README.md). Open work is tracked in the [roadmap](ROADMAP.md).
 
-The launcher setup candidate for 0.7.0 starts with game files. One **Prepare game** action installs any missing tools and builds the game. An extracted 4.0.1 folder can use the default system fonts. **Update build** reuses a verified compatible game library and falls back to full preparation when compatibility cannot be established. Fresh preparation and upgrades from 0.6.5 reached the title screen on Windows and Linux. [Release validation](log/releases.md#070-package-rehearsal-2026-12-04)
+Launcher setup in 0.7.0 starts with game files. One **Prepare game** action installs any missing tools and builds the game. An extracted 4.0.1 folder can use the default system fonts. **Update build** reuses a verified compatible game library and falls back to full preparation when compatibility cannot be established. Fresh preparation and upgrades from 0.6.5 reached the title screen on Windows and Linux. [Release validation](log/releases.md#070-package-rehearsal-2026-12-04)
+
+The project credits and profile links are at the bottom of **Support**.
 
 In portable mode, **Support** shows the folder to move and flags data stored outside it. On Windows, **Download portable ZIP** verifies the archive and shows where it was saved for manual replacement of `Launcher.exe`. [Launcher log](log/launcher-install.md#windows-portable-mode-in-support)
 
 **Play → Saves → Import save** validates an extracted 4.0.1 account save, backs up the selected destination, and replaces the Regular or CTGP save. [Save import guide](GUIDE.md#importing-save-data)
 
 The Game files step offers packages and an already extracted folder as separate choices. It shows the executable, game assets and detected metadata version for the selected folder before preparation. Install has two steps, Game files and Prepare game. Later add-on installs and updates are under Play.
-**Start game** attempts Nextendo and connects to Steam if its client is running. The arrow opens **Start offline** over the Play page. Saves, Language, and Additional Content expand on demand. The scrollbar overlays the main panel, and the sidebar stays in place as you scroll. Additional Content groups DLC, CTGP, RomFS mods and game fonts. The DLC and CTGP switches unlock after verification and default to Disabled on a new import. The N64 Rainbow Road title banner comes from the prepared game's 4.0.1 files and is cached locally. Multiplayer includes Steam rooms and Nextendo.
+**Start game** attempts Nextendo and connects to Steam if its client is running. The arrow opens **Start offline** over the Play page. A Nextendo startup timeout continues offline. CTGP Deluxe always starts offline. Selecting Online Play with CTGP enabled shows how to restore online play. The startup notice shows the DLC setting. Saves, Language, and Additional Content expand on demand. The scrollbar overlays the main panel, and the sidebar stays in place as you scroll. Additional Content groups DLC, CTGP, RomFS mods and game fonts. The DLC and CTGP switches unlock after verification and default to Disabled on a new import. The N64 Rainbow Road title banner comes from the prepared game's 4.0.1 files and is cached locally. Multiplayer includes Steam rooms and Nextendo.
+
+The 0.7.1 hotfix opens the installed RomFS mods folder on Windows. **Play → Additional Content → RomFS mods** installs ZIP mods and manages their names, order and switches. After a crash with active mods, offline startup checks try to isolate the cause. The launcher disables the confirmed set, or the active set if the check is inconclusive, and shows the result. **Start game** asks whether to load enabled RomFS mods with Nextendo. A remembered choice can be reset in **Launcher settings**.
+
+New CTGP imports preserve cup icon colors, play custom course music directly from the matching stream, and restore localized course names and the console badges for retro tracks. Existing packs can be reimported without replacing their saves. **Video → Frame skipping** works in solo and split-screen races and defaults to Off.
+
+CTGP pack revision 4 uses each custom course's sound bank when available and shares the generic race effects. In the added cups layout, DS Rainbow Road uses the native six-channel music event.
+
+CTGP pack revision 5 restores the seven soundtrack assignments that CTGP 1.1.1 reuses from Mario Kart 8 Deluxe. Existing packs pick up the assignments on reimport.
 
 The **Online** page separates the Nextendo account and live MK8 Deluxe rooms from Steam status, invites and friends' rooms. The updated runtime keeps Nextendo sign-in across restarts in Windows Credential Manager or the Linux desktop keyring. **Sign out** removes the saved grant. Linux can keep a session in memory when the keyring is unavailable. The launcher shows the last room sample while the game holds the session. First-time sign-in asks the player to confirm the racing server key. Live rows show mode and occupancy.
 

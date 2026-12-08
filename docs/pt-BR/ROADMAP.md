@@ -6,6 +6,16 @@ O MK8-online é **experimental**: ele chega ao menu, completa corridas e já rod
 
 Legenda: **[bloqueia]** impede o uso normal · **[visível]** atrapalha, mas dá para testar · **[validação]** funciona em teste, falta provar no uso real.
 
+## Versão 0.7.1
+
+- **[validação] Steam Deck e Linux imutável.** O pacote prepara sozinho o Distrobox Ubuntu 24.04 e cria o atalho **MK8-online — Jogar**; testado no Linux com substitutos do Distrobox. Falta: Distrobox e Podman reais, um Steam Deck físico (preparação, corrida, modo de jogo) e o tempo de compilação com 6 compiladores no Deck.
+- **[validação] Aviso de Vulkan 1.3** (#326). Conferir com um relator que o aviso aparece antes da preparação e some após atualizar o driver.
+
+- **[validação] Correções da 0.7.1.** Falta conferir em uso real: busca mundial do Nextendo no Windows (#252, #271, #303), corrida numa GPU Maxwell (#157, #234, #246), pacote DLC de um relator (#257) e preparação nova no Debian 13 (#258, #298).
+- **[validação] Controles com a Steam aberta.** A 0.7.1 descarta a cópia virtual da Steam de um controle que o Windows também lista (#278). Falta a confirmação dos relatores das #291 e #296 (Pro Controller).
+- **[visível] Vibração chacoalhando no drift roxo** (#241). Proposta: segurar o pico e limitar a taxa de envio nos controles com motores comuns. Precisa de medição com pad virtual e de um controle Xbox físico.
+- **[visível] Mii 3D ausente nos lobbies** (#301). Aguardando o relatório do relator.
+
 ## Candidata 0.7.0
 
 - **Instalação pelo launcher.** Começar pelos arquivos do jogo e usar uma única ação para instalar as ferramentas que faltam e preparar o jogo. As atualizações da 0.6.5 recompilaram a biblioteca incompatível no Windows e no Linux. O pacote Windows também reaproveitou uma biblioteca compatível em uma atualização só do runtime.

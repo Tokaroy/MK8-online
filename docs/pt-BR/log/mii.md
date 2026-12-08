@@ -97,9 +97,10 @@ As APIs desses recursos continuam no servidor. Ficaram na tela:
 - Só o arquivo verificado é aceito (SHA-256 `d7bc2730…7d93208`, BFRES 0.5.0.3).
 - São conferidos deslocamentos, quantidades, formatos de atributo (posição float, normal 10:10:10:2, UV 16:16), índices, o esqueleto e a textura `Mii_Alb` (BC3 sRGB 384², com deswizzle Tegra e decodificação BC3 próprios).
 - O esqueleto precisa ter escala 1 e rotação nula em todos os ossos; o cachecol rígido é posicionado pelo osso `chest`.
-- Na prévia, o tipo escolhe o corpo, e altura/porte aplicam a escala do SDK (`getBodyScale` do FFL, a mesma fórmula de `nn::mii`).
-- O traje é tingido com a cor favorita, como no jogo, e a cabeça FFL é presa ao osso `head` (escala 0,1).
-- O corpo aparece em pose de referência (braços abertos), porque a prévia não aplica animação.
+- O GLB leva o esqueleto de 16 ossos (comum aos dois corpos), a pele de cada vértice (até 4 ossos, índices pela tabela matriz→osso) e as 64 animações FSKA do próprio arquivo (`Wait00_l`, `Talk00_l`, `Run00_l`…). As curvas (cúbicas, quadros f32/10.5/u8, chaves f32/i16/i8) são amostradas a 60 quadros por segundo; as rotações são Euler XYZ (X aplicado primeiro). Resultado: cerca de 3,5 MB, gerados em 0,34 s no build release.
+- Na prévia, o tipo escolhe o corpo, e altura/porte aplicam a escala do SDK (a fórmula de `getBodyScale` do FFL, a mesma de `nn::mii`), agora lida direto dos dados do Mii, mesmo sem a biblioteca de peças. A troca anima até o novo tamanho, e o enquadramento do corpo inteiro é fixo para o Mii mais alto, para que a diferença apareça.
+- O traje é tingido com a cor favorita, como no jogo. A cabeça FFL segue a posição e a rotação do osso `head` em cada quadro, mas mantém a escala 0,1: a escala do corpo não a deforma.
+- Animação: "Automática" alterna esperas em loop e gestos curtos, como os Miis das salas; o seletor oferece Parado, Conversando, Feliz, Pensativo, Olhando ao longe, Surpreso, Aplaudindo, Dançando, Andando, Correndo, Exercitando e a pose de referência. Clipes `_o`/`_oe` tocam uma vez (repetem após uma pausa quando escolhidos); `_l` ficam em loop. Com "reduzir movimento" do sistema, começa em Parado. A escolha fica no navegador. O loop de desenho só roda com a prévia visível e a janela aberta.
 
 **Ida para o jogo:**
 
@@ -423,3 +424,7 @@ Validação real em `local/multiplayer-j2sdcvxw`: dois launchers e dois jogos co
 Setup concluído: `target/dist/MK8-online-0.1.9-test.1-setup.exe` (55.750.656 bytes), SHA-256 `4b5f94c7b82c4f63c87e316a1a761012401ee8adf3739ac7d85e42c877112181`. Pacote compartilhável `MK8-online-0.1.9-test.1-test-package.zip` inclui instruções, checksum e fontes/avisos FFmpeg. Payload verificado com 916 arquivos, adaptação de retratos presente e sem entradas privadas. Dois testes de navegador contra o executável empacotado passaram (convites/conexão e relatório/atualizações). Instalar e preparar novamente a build nos dois PCs é obrigatório; não apagar dados nem saves.
 
 
+
+## Nova tentativa após falha no download da biblioteca (#301)
+
+Reabrir Perfil Mii tenta novamente baixar a biblioteca após uma falha. O launcher reaproveita o download em andamento e a biblioteca que já estiver pronta. Reabrir o perfil após simular uma falha de conexão reproduz o comportamento anterior de tentativa única e verifica que o novo fluxo tenta novamente.

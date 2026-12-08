@@ -97,9 +97,10 @@ The APIs for these features remain on the server. What stayed on the screen:
 - Only the verified file is accepted (SHA-256 `d7bc2730…7d93208`, BFRES 0.5.0.3).
 - Offsets, counts, attribute formats (float position, normal 10:10:10:2, UV 16:16), indices, the skeleton and the `Mii_Alb` texture (BC3 sRGB 384², with its own Tegra deswizzle and BC3 decoding) are checked.
 - The skeleton must have scale 1 and zero rotation in every bone; the rigid scarf is positioned by the `chest` bone.
-- In the preview, the type chooses the body, and height/build apply the SDK scale (FFL's `getBodyScale`, the same formula as `nn::mii`).
-- The outfit is tinted with the favorite color, as in the game, and the FFL head is attached to the `head` bone (scale 0.1).
-- The body appears in a reference pose (arms out), because the preview does not apply animation.
+- The GLB carries the 16-bone skeleton (shared by both bodies), each vertex's skin (up to 4 bones, indices through the matrix-to-bone table) and the file's own 64 FSKA animations (`Wait00_l`, `Talk00_l`, `Run00_l`...). The curves (cubic, f32/10.5/u8 frames, f32/i16/i8 keys) are sampled at 60 frames per second; rotations are Euler XYZ (X applied first). Result: about 3.5 MB, generated in 0.34 s on the release build.
+- In the preview, the type chooses the body, and height/build apply the SDK scale (the formula of FFL's `getBodyScale`, the same as `nn::mii`), now read straight from the Mii data, even without the parts library. A change animates to the new size, and the full-body framing is fixed for the tallest Mii, so the difference shows.
+- The outfit is tinted with the favorite color, as in the game. The FFL head follows the `head` bone's position and rotation every frame but keeps scale 0.1: the body scale does not distort it.
+- Animation: "Automatic" alternates looping idles and short gestures, like the Miis in the rooms; the picker offers Idle, Talking, Happy, Thinking, Looking far away, Surprised, Clapping, Dancing, Walking, Running, Exercising and the reference pose. `_o`/`_oe` clips play once (repeating after a pause when chosen); `_l` ones loop. With the system's "reduce motion", it starts at Idle. The choice is kept in the browser. The draw loop runs only while the preview is visible and the window is shown.
 
 **Path into the game:**
 
@@ -421,3 +422,7 @@ A synthetic native test runs both types, another type, normal/experimental mode,
 Real validation in `local/multiplayer-j2sdcvxw`: two launchers and two games with isolated copies of the saves. Captures 6600 show the voting of both participants; captures 9200 show Mario and Luigi on the same track, with the host visible to the guest, positions 1st/2nd and lap 1/3. The test ended after 211.1 s without the reported crash. It did not complete the race nor reproduce two machines/VPN. `protected-data.json` confirmed save preservation and the external check of the 12 protected files kept all hashes.
 
 Setup completed: `target/dist/MK8-online-0.1.9-test.1-setup.exe` (55,750,656 bytes), SHA-256 `4b5f94c7b82c4f63c87e316a1a761012401ee8adf3739ac7d85e42c877112181`. Shareable package `MK8-online-0.1.9-test.1-test-package.zip` includes instructions, checksum and FFmpeg sources/notices. Payload verified with 916 files, portrait adaptation present and no private entries. Two browser tests against the packaged executable passed (invites/connection and report/updates). Installing and preparing the build again on both PCs is mandatory; do not delete data or saves.
+
+## Retry after a library download fails (#301)
+
+Opening Mii Profile again retries a failed library download. The launcher shares any download already in progress and reuses a ready library. Reopening the profile after a simulated connection failure reproduces the old one-attempt behavior and verifies that the new launch flow retries.

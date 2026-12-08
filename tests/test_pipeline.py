@@ -416,6 +416,7 @@ class RuntimeDependencyManifestTests(unittest.TestCase):
             self.assertTrue(candidate['bloom_supported'])
             self.assertTrue(candidate['controller_vibration_supported'])
             self.assertTrue(candidate['rumble_intensity_supported'])
+            self.assertTrue(candidate['stick_deadzone_supported'])
             self.assertTrue(candidate['course_music_supported'])
             self.assertEqual(candidate['files']['controller-layout'], pipeline.file_record(controller_layout))
             self.assertEqual(game.read_bytes(), b'preserved game')
@@ -425,6 +426,18 @@ class RuntimeDependencyManifestTests(unittest.TestCase):
             self.assertFalse(candidate['direct_lan_guest_supported'])
             self.assertTrue(candidate['dlc_supported'])
             self.assertTrue(candidate['pack_supported'])  # (runtime/mk8/support/romfs_overlay.c)
+            # the new runtime must still load the kept game library, as in the launcher's runtime update
+            def rejected(command, *args, **kwargs):
+                if '--check-game-library' in map(str, command):
+                    raise pipeline.subprocess.CalledProcessError(1, command)
+                return dependencies(command, *args, **kwargs)
+            before = (local/'candidate.json').read_text()
+            with (patch('host.build_host', return_value=exe),
+                  patch.object(pipeline.subprocess, 'run', side_effect=rejected),
+                  patch('settings_layout.prepare', return_value=layout)):
+                with self.assertRaisesRegex(ValueError, 'preparação completa'):
+                    pipeline.refresh_runtime(local)
+            self.assertEqual((local/'candidate.json').read_text(), before)
 
     def test_update_requires_a_matching_receipt_unchanged_game_and_a_working_loader(self):
         from host import GAME_NAME, HOST_NAME, WINDOWS

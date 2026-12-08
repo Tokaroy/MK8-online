@@ -21,12 +21,17 @@ mod language;
 mod managed;
 mod manual;
 mod mii_download;
+mod mod_diagnosis;
+mod nextendo_ping;
 mod nextendo_session;
 mod portable;
 #[cfg(windows)]
 mod python_setup;
+#[cfg(target_os = "linux")]
+mod python_standalone;
 mod relay;
 mod report;
+mod romfs_mods;
 mod server;
 mod setup;
 mod startup;
@@ -34,7 +39,7 @@ mod title_art;
 mod update;
 mod vulkan;
 
-use mk8_manifest::{load, save, Config};
+use mk8_manifest::{save, Config};
 use serde_json::json;
 use std::{
     fs,
@@ -113,12 +118,44 @@ pub(crate) fn fatal(message: &str) {
         .show();
 }
 
+#[cfg(target_os = "linux")]
+fn webview_shared_memory(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> bool {
+    [
+        "WEBKIT_DMABUF_RENDERER_FORCE_SHM",
+        "WEBKIT_DISABLE_DMABUF_RENDERER",
+    ]
+    .iter()
+    .all(|key| var(key).is_none())
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod webview_tests {
+    #[test]
+    fn shared_memory_is_default_and_player_choice_wins() {
+        assert!(super::webview_shared_memory(|_| None));
+        for key in [
+            "WEBKIT_DMABUF_RENDERER_FORCE_SHM",
+            "WEBKIT_DISABLE_DMABUF_RENDERER",
+        ] {
+            assert!(!super::webview_shared_memory(
+                |k| (k == key).then(|| "0".into())
+            ));
+        }
+    }
+}
+
 fn main() {
     #[cfg(target_os = "linux")]
     unsafe {
         game_session::record_steam_launch();
         // Steam reads its application ID from the process environment.
         mk8_session::steam::configure_process();
+        // (#258) WebKitGTK's DMA-BUF renderer leaves the window gray on some drivers (GBM "permission
+        // denied", seen on Intel Xe/X11). Shared-memory buffers draw everywhere and the launcher UI is
+        // light; setting either variable keeps the player's own choice.
+        if webview_shared_memory(|key| std::env::var_os(key)) {
+            std::env::set_var("WEBKIT_DMABUF_RENDERER_FORCE_SHM", "1");
+        }
     }
     let args: Vec<String> = std::env::args().collect();
     let headless = args
@@ -167,6 +204,22 @@ fn main() {
         }
         return;
     }
+    // (#298) Linux without a system Python 3.12: install the pinned standalone interpreter.
+    #[cfg(target_os = "linux")]
+    if args.get(1).is_some_and(|arg| arg == "--setup-python") {
+        let result = args
+            .get(2)
+            .ok_or_else(|| "Raiz das ferramentas ausente".to_string())
+            .and_then(|root| python_standalone::install(Path::new(root)));
+        match result {
+            Ok(python) => println!("Python 3.12 local: {}", python.display()),
+            Err(error) => {
+                eprintln!("{error}");
+                std::process::exit(1);
+            }
+        }
+        return;
+    }
     if args.get(1).is_some_and(|arg| arg == "--check-vulkan") {
         // Driver worker threads may still notify after SDL_Quit; retain until process exit.
         let _thread_names = match vulkan::ThreadNameHandler::register() {
@@ -200,6 +253,20 @@ fn main() {
             }
         };
         std::process::exit(code);
+    }
+    if args
+        .get(1)
+        .is_some_and(|mode| mode == "--diagnose-mod-crash")
+    {
+        let result = args
+            .get(2)
+            .ok_or_else(|| "Dados do diagnóstico ausentes.".to_owned())
+            .and_then(|input| mod_diagnosis::run(Path::new(input)));
+        if let Err(error) = result {
+            eprintln!("{error}");
+            std::process::exit(1);
+        }
+        return;
     }
     if let Some(mode) = args
         .get(1)
@@ -342,7 +409,7 @@ fn extract_payload(archive: &Path, stage: &Path) -> Result<(), Error> {
     Ok(())
 }
 
-#[cfg(any(windows, mk8_portable, test))]
+#[cfg(any(windows, target_os = "linux", mk8_portable, test))]
 fn publish_payload(stage: &Path, root: &Path, timeout: std::time::Duration) -> Result<(), Error> {
     let deadline = std::time::Instant::now() + timeout;
     loop {
@@ -542,19 +609,51 @@ fn launcher_app(
     local: &Path,
     parent: Option<Arc<OnceLock<tauri::WebviewWindow>>>,
 ) -> Result<server::App, Error> {
-    let mut config = if local.join("config.json").exists() {
-        load(&local.join("config.json"))?
+    let defaults = Config {
+        upstream: root.join("upstream/smm2recomp").display().to_string(),
+        ..Config::default()
+    };
+    let path = local.join("config.json");
+    let mut config = if path.exists() {
+        read_config(&path, defaults)?
     } else {
-        Config {
-            upstream: root.join("upstream/smm2recomp").display().to_string(),
-            ..Config::default()
-        }
+        defaults
     };
     if cfg!(mk8_portable) {
         // (a data folder written by an earlier version names that version's sources)
         config.upstream = root.join("upstream/smm2recomp").display().to_string();
     }
     Ok(server::App::new(root, local.to_path_buf(), config, parent))
+}
+
+/// The launcher's `config.json`. It must not keep the player out of the launcher: fields written by a newer
+/// version (after going back to an older one) are dropped, and a damaged file (a manual edit, a write cut by a
+/// power loss) is kept aside as `config.json.damaged-<time>` while the launcher starts with the defaults; the
+/// game files are then chosen again. Only a file that cannot be read at all stops the start.
+fn read_config(path: &Path, defaults: Config) -> Result<Config, Error> {
+    let bytes = fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    if let Ok(config) = serde_json::from_slice(&bytes) {
+        return Ok(config);
+    }
+    if let Ok(serde_json::Value::Object(mut fields)) = serde_json::from_slice(&bytes) {
+        if let serde_json::Value::Object(known) = serde_json::to_value(Config::default())? {
+            fields.retain(|key, _| known.contains_key(key));
+            if let Ok(config) = serde_json::from_value(serde_json::Value::Object(fields)) {
+                eprintln!("config.json: campos de outra versão ignorados.");
+                return Ok(config);
+            }
+        }
+    }
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    let kept = path.with_file_name(format!("config.json.damaged-{stamp}"));
+    fs::rename(path, &kept)?;
+    eprintln!(
+        "config.json ilegível; guardado em {} e substituído pelos padrões.",
+        kept.display()
+    );
+    Ok(defaults)
 }
 
 fn launcher_server(
@@ -603,10 +702,47 @@ fn launcher_after_setup(
 mod tests {
     #[cfg(windows)]
     use super::share_tools;
-    use super::{canonical, publish_payload};
+    use super::{canonical, publish_payload, read_config, Config};
     use std::fs;
     #[cfg(windows)]
     use std::process::Command;
+
+    #[test]
+    fn config_never_keeps_the_launcher_from_starting() {
+        let folder = std::env::temp_dir().join(format!("mk8-config-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("config.json");
+        let defaults = || Config {
+            upstream: "default-upstream".into(),
+            ..Config::default()
+        };
+        // A field from a newer launcher (after going back a version) is dropped; the rest is kept.
+        fs::write(
+            &path,
+            r#"{"base_package":"base.nsp","prod_keys":"prod.keys","newer_option":true}"#,
+        )
+        .unwrap();
+        let config = read_config(&path, defaults()).unwrap();
+        assert_eq!(
+            (config.base_package.as_str(), config.prod_keys.as_str()),
+            ("base.nsp", "prod.keys")
+        );
+        assert!(path.exists());
+        // A damaged file is kept aside and the launcher starts with the defaults.
+        fs::write(&path, r#"{"base_package": "x", oops"#).unwrap();
+        let config = read_config(&path, defaults()).unwrap();
+        assert_eq!(config.upstream, "default-upstream");
+        assert!(!path.exists());
+        let kept: Vec<_> = fs::read_dir(&folder)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        assert!(
+            kept.iter().any(|n| n.starts_with("config.json.damaged-")),
+            "{kept:?}"
+        );
+        fs::remove_dir_all(&folder).unwrap();
+    }
 
     #[cfg(windows)]
     #[test]
