@@ -1,8 +1,8 @@
 # Project status
 
-**English** · [Português](../pt-BR/STATUS.md) · Updated 2026-12-05 · Public release 0.7.0 · [0.7.1 release candidate](../releases/0.7.1.md)
+**English** · [Português](../pt-BR/STATUS.md) · Updated 2026-12-07 · Public release 0.7.1 · [0.7.1 release notes](../releases/0.7.1.md)
 
-The 0.7.1 candidate brings six fixes for issues opened after 0.7.0. Nextendo searches on Windows no longer receive the system's network notices as errors (2618-0006). The shadow shader fix now covers the whole NVIDIA Maxwell family. Repacked Booster Course Pass dumps are identified by header. The launcher asks for a build update when the dead zone would not reach the game. On Linux the launcher no longer opens gray, Python 3.12 is installed when missing, and the FSR page explains frame generation. It also brings RomFS mods managed from the launcher, and CTGP Deluxe course fixes. The automated tests passed; checks on the affected setups are still pending. Evidence in [Nextendo](log/nextendo.md), [graphics](log/graphics.md), [CTGP and DLC](log/ctgp-dlc.md), [controllers](log/controllers.md) and [launcher](log/launcher-install.md).
+0.7.1 is the current public release. It brings the animated Mii preview with the game's own animations, recovery from a damaged `config.json` or Mii profile, clear messages for failed preparations, locks and GPUs without Vulkan 1.3 (#312, #321, #326), less memory over long sessions (#206), anisotropic filtering (#311), steadier dynamic resolution and shader compilation on weaker PCs, two controllers with Steam Input (#278), the Nextendo 2618-0006 error on Windows, RomFS mods and CTGP Deluxe fixes. On Linux and the Steam Deck, the package prepares an Ubuntu 24.04 Distrobox by itself and adds a **MK8-online — Play** entry for Steam; this flow is new and still in testing, not yet confirmed on a physical Steam Deck. The game remains experimental and is not 100% finished. [Full notes](../releases/0.7.1.md)
 
 The main F1 menu has a **Quit** row with confirmation for restarting, returning to the start screen, and quitting to desktop. [Menu details](log/launcher-install.md)
 

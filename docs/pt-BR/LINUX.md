@@ -11,7 +11,7 @@ O AppImage inclui o launcher nativo para Linux, o importador e os fontes usados 
 | Distribuição de referência | Ubuntu 24.04 LTS amd64 (ambiente de compilação) |
 | Mínimo | glibc 2.39 e WebKitGTK 4.1: Ubuntu 24.04, Debian 13, Fedora 40, Arch/CachyOS atuais. Ubuntu 22.04, Debian 12 e Mint 21 precisam de um Distrobox com Ubuntu 24.04; o AppImage explica isso numa janela em vez de fechar calado. |
 | Hardware testado | Intel Iris Xe (registro de pista renderizada pelo porte) |
-| Steam Deck | Modo desktop, experimental, aguardando uma corrida no aparelho físico |
+| Steam Deck | Configuração automática pelo AppImage (nova na 0.7.1, em testes), modo desktop e atalho para o modo de jogo; aguardando uma corrida no aparelho físico |
 
 [Porte e testes de hardware](https://github.com/Vnnc1/MK8-online/pull/83)
 
@@ -61,6 +61,14 @@ O jogo usa as bibliotecas (FFmpeg, SDL) do ambiente em que foi compilado. Em sis
 O runtime 0.7.0 lembra o login no Nextendo pelo chaveiro Secret Service do ambiente gráfico. Ele usa a biblioteca `libsecret-1.so.0` no ambiente que executa o jogo, com um provedor Secret Service como o GNOME Keyring ou o KWallet configurado para Secret Service. Se o chaveiro estiver indisponível, o login dura pela sessão atual do launcher. **Online → Nextendo → Sair do Nextendo** remove o login salvo.
 
 ### Steam Deck: Ubuntu via Distrobox
+
+> [!NOTE]
+> Novo na 0.7.1 e **ainda em testes**: o fluxo foi conferido no Linux com substitutos do Distrobox, não num Steam Deck físico. O jogo continua experimental. Se algo falhar, relate com o texto da janela de terminal e o relatório de **Suporte**.
+
+1. No modo desktop, baixe o AppImage e abra-o (se não abrir: *Propriedades → Permissões → É executável*).
+2. Aceite criar o ambiente Ubuntu 24.04. A janela de terminal mostra o progresso (cerca de 2 GB, de 5 a 15 minutos, uma única vez).
+3. No launcher, escolha os arquivos do jogo, **Preparar jogo** e **Iniciar jogo**.
+4. Para o modo de jogo, na Steam: *Adicionar um jogo → Adicionar um jogo não-Steam → MK8-online — Jogar*.
 
 Ao abrir o pacote num sistema imutável (SteamOS, Bazzite, Fedora Atomic) com Distrobox, o AppRun:
 

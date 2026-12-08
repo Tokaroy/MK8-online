@@ -1,8 +1,8 @@
 # Estado do projeto
 
-[English](../en/STATUS.md) · **Português** · Atualizado em 05/12/2026 · Versão pública 0.7.0 · [Candidata 0.7.1](../releases/0.7.1.md)
+[English](../en/STATUS.md) · **Português** · Atualizado em 07/12/2026 · Versão pública 0.7.1 · [Notas da 0.7.1](../releases/0.7.1.md)
 
-A candidata 0.7.1 traz seis correções de issues abertas após a 0.7.0. As buscas do Nextendo no Windows não recebem mais como erro os avisos de rede do sistema (2618-0006). A correção do shader de sombra passa a valer para toda a família NVIDIA Maxwell. Dumps reempacotados do Booster Course Pass são identificados pelo cabeçalho. O launcher pede a atualização da build quando a zona morta não chega ao jogo. No Linux, o launcher não abre mais cinza, o Python 3.12 é instalado quando falta e a página FSR explica a geração de quadros. Ela traz também mods RomFS gerenciados pelo launcher e correções das pistas do CTGP Deluxe. Os testes automatizados passaram; faltam as conferências nas configurações afetadas. Evidências em [Nextendo](log/nextendo.md), [gráficos](log/graphics.md), [CTGP e DLC](log/ctgp-dlc.md), [controles](log/controllers.md) e [launcher](log/launcher-install.md).
+A 0.7.1 é a versão pública atual. Ela traz a prévia do Mii animada com as animações do próprio jogo, recuperação de `config.json` e perfil Mii danificados, mensagens claras para falhas de preparação, travas e GPUs sem Vulkan 1.3 (#312, #321, #326), menos memória em sessões longas (#206), filtragem anisotrópica (#311), resolução dinâmica e compilação de shaders mais estáveis em PCs fracos, dois controles com a Entrada Steam (#278), o erro 2618-0006 do Nextendo no Windows, mods RomFS e correções do CTGP Deluxe. No Linux e no Steam Deck, o pacote prepara sozinho um Distrobox Ubuntu 24.04 e cria o atalho **MK8-online — Jogar** para a Steam; esse fluxo é novo e ainda está em testes, sem confirmação num Steam Deck físico. O jogo continua experimental e não está 100% pronto. [Notas completas](../releases/0.7.1.md)
 
 O menu principal do F1 tem uma opção **Sair**, com confirmação para reiniciar, voltar à tela inicial ou fechar o jogo. [Detalhes do menu](log/launcher-install.md)
 

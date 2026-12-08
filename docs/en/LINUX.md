@@ -11,7 +11,7 @@ The AppImage contains the native Linux launcher, the importer and the sources us
 | Reference distro | Ubuntu 24.04 LTS amd64 (build environment) |
 | Minimum | glibc 2.39 and WebKitGTK 4.1: Ubuntu 24.04, Debian 13, Fedora 40, current Arch/CachyOS. Ubuntu 22.04, Debian 12 and Mint 21 need a Distrobox with Ubuntu 24.04; the AppImage explains this in a window instead of closing silently. |
 | Tested hardware | Intel Iris Xe (gameplay evidence from the port) |
-| Steam Deck | Desktop Mode, experimental, awaiting a race on physical hardware |
+| Steam Deck | Automatic setup by the AppImage (new in 0.7.1, in testing), Desktop Mode and a Game Mode shortcut; awaiting a race on physical hardware |
 
 [Port and hardware results](https://github.com/Vnnc1/MK8-online/pull/83)
 
@@ -61,6 +61,14 @@ The game uses the libraries (FFmpeg, SDL) of the environment it was built in. On
 The 0.7.0 runtime remembers your Nextendo sign-in through your desktop's Secret Service keyring. It uses `libsecret-1.so.0` from the environment that runs the game, with a Secret Service provider such as GNOME Keyring or KWallet configured for Secret Service. If the keyring is unavailable, sign-in lasts for the current launcher session. **Online → Nextendo → Sign out** removes the saved sign-in.
 
 ### Steam Deck: Ubuntu via Distrobox
+
+> [!NOTE]
+> New in 0.7.1 and **still in testing**: the flow was checked on Linux with stand-ins for Distrobox, not on a physical Steam Deck. The game remains experimental. If something fails, report it with the terminal window's text and the **Support** report.
+
+1. In Desktop Mode, download the AppImage and open it (if it does not open: *Properties → Permissions → Is executable*).
+2. Accept creating the Ubuntu 24.04 environment. The terminal window shows the progress (about 2 GB, 5 to 15 minutes, once).
+3. In the launcher, choose the game files, **Prepare game** and **Start game**.
+4. For Game Mode, in Steam: *Add a Game → Add a Non-Steam Game → MK8-online — Play*.
 
 Opening the package on an immutable system (SteamOS, Bazzite, Fedora Atomic) with Distrobox, AppRun:
 
